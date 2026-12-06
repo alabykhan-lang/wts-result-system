@@ -1,54 +1,25 @@
-/* One value drives the bar height and every gap that has to clear it. */
-:root { --wts-bar-h: 46px; }
+/* One Results navigation bar; the portal navigation belongs to the portal. */
+:root {
+  --wts-bar-h: 56px;
+  --wts-safe-top: env(safe-area-inset-top, 0px);
+  --wts-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+/* Older Android WebViews report zero insets even under system navigation. */
+html.wts-android-webview {
+  --wts-safe-top: max(28px, env(safe-area-inset-top, 0px));
+  --wts-safe-bottom: max(48px, env(safe-area-inset-bottom, 0px));
+}
+.wts-global-portal-nav { display: none !important; }
+#bottom-nav { bottom: 0; }
+#sidebar { padding-top: var(--wts-safe-top); }
 
-.wts-global-portal-nav {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: var(--wts-bar-h);
-  box-sizing: border-box;
-  align-items: center;
-  background-color: #04101e;
-  display: flex;
-  justify-content: space-around;
-  padding: 0;
-  z-index: 2147483647; /* Ensure it is always above everything */
-  box-shadow: 0 -2px 10px rgba(0,0,0,0.4);
-  border-top: 1px solid rgba(255,255,255,0.1);
-}
-.wts-global-portal-nav a {
-  color: #fff;
-  text-decoration: none;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  flex: 1;
-  text-align: center;
-  font-family: Arial, sans-serif;
-}
-body {
-  padding-bottom: calc(var(--wts-bar-h) + 12px) !important;
-}
-
-#bottom-nav {
-  bottom: var(--wts-bar-h) !important;
-}
-
-#auth-screen {
-  z-index: 2147483647 !important;
-}
+#auth-screen { z-index: 2147483647 !important; }
 
 @media print {
   body, html {
     margin: 0 !important;
     padding: 0 !important;
-    padding-bottom: 0 !important;
     height: auto !important;
   }
-  .wts-global-portal-nav,
-  #bottom-nav {
-    display: none !important;
-  }
+  .wts-global-portal-nav, #bottom-nav { display: none !important; }
 }
