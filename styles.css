@@ -65,6 +65,43 @@ html.wts-android-webview {
   bottom: calc(var(--wts-portal-bar-h) + var(--wts-safe-bottom));
 }
 
+/* Keep the entire profile inside the space above both navigation rows.
+   Only its body scrolls; the header and Save row keep their own space. */
+#modal-profile {
+  --profile-bottom: calc(var(--wts-results-bar-h) + var(--wts-portal-bar-h) + var(--wts-safe-bottom));
+  top: var(--wts-safe-top);
+  bottom: var(--profile-bottom);
+  height: calc(100vh - var(--wts-safe-top) - var(--profile-bottom));
+  height: calc(100dvh - var(--wts-safe-top) - var(--profile-bottom));
+  box-sizing: border-box;
+  padding: 12px max(12px, env(safe-area-inset-right, 0px)) 12px max(12px, env(safe-area-inset-left, 0px));
+}
+#modal-profile > .modal {
+  position: relative;
+  inset: auto;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+}
+#modal-profile .modal-body {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 18px;
+}
+#modal-profile .modal-foot {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+}
+#modal-profile .modal-foot .btn { min-height: 44px; }
+#modal-profile .fee-field { min-width: 0; }
+#modal-profile .fee-field .inp { min-width: 0; width: 100%; }
+@media(max-width:600px) {
+  #modal-profile { padding: 8px max(8px, env(safe-area-inset-right, 0px)) 8px max(8px, env(safe-area-inset-left, 0px)); }
+  #modal-profile > .modal { height: 100%; border-radius: 16px; }
+}
+
 @media print {
   body, html {
     margin: 0 !important;
