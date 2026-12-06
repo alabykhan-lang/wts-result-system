@@ -28,7 +28,7 @@ html.wts-android-webview {
   align-items: stretch;
   background: #092746;
   border-top: 1px solid rgba(255,255,255,.2);
-  z-index: 91;
+  z-index: 2147483647;
 }
 .wts-global-portal-nav a {
   flex: 1;
@@ -58,7 +58,12 @@ html.wts-android-webview {
   .content { padding-bottom: calc(var(--wts-results-bar-h) + var(--wts-portal-bar-h) + var(--wts-safe-bottom) + 16px); }
 }
 
-#auth-screen { z-index: 2147483646 !important; }
+#auth-screen { z-index: 2147483645 !important; }
+/* Keep the module intro above sign-in and leave the portal menu usable. */
+.portalIntro {
+  z-index: 2147483646;
+  bottom: calc(var(--wts-portal-bar-h) + var(--wts-safe-bottom));
+}
 
 @media print {
   body, html {
