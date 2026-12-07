@@ -1,0 +1,8 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape><solid android:color="#092746" /></shape>
+    </item>
+    <item>
+        <bitmap android:src="@drawable/school_crest" android:gravity="center" />
+    </item>
+</layer-list>

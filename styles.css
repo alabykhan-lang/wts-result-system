@@ -1,3 +1,12 @@
+/* Loading surfaces use the same navy and crest as the school header. */
+#loading-overlay { background: #092746; }
+#loading-overlay > img { object-fit: contain; margin-bottom: 12px; }
+#auth-screen .auth-box { background: #092746; color: #fff; border: 1px solid rgba(168,230,204,.24); }
+#auth-screen .auth-header { background: #092746; }
+#auth-screen .auth-body p, #auth-screen .auth-footer { color: #c6d8e6 !important; }
+#auth-screen .auth-title { color: #fff; }
+#auth-screen .auth-err { background: rgba(168,230,204,.12); color: #a8e6cc; }
+.portalIntro__badge > img { width: 78%; height: 78%; object-fit: contain; }
 /* Both navigation rows share these heights, including content clearance. */
 :root {
   --wts-bar-h: 56px;

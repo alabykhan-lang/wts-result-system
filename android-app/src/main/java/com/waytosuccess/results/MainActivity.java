@@ -7,6 +7,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
+import android.graphics.Color;
+import android.widget.FrameLayout;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
@@ -53,7 +55,13 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         webView = new WebView(this);
-        setContentView(webView);
+        // Keep the school's crest visible before the live page can paint.
+        FrameLayout launchBackground = new FrameLayout(this);
+        launchBackground.setBackgroundResource(R.drawable.launch_background);
+        webView.setBackgroundColor(Color.TRANSPARENT);
+        launchBackground.addView(webView, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(launchBackground);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);

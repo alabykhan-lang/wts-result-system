@@ -34,6 +34,20 @@ module.exports = async function resultData(req, res) {
   }
 
   const action = body.action.trim();
+  if (['agent_keys.list', 'agent_keys.create', 'agent_keys.revoke'].includes(action)) {
+    // Use the server's existing protected system-owner role, never a role
+    // supplied by the browser or the broader Results management permissions.
+    const identity = await supabaseRpc('school_result_api', {
+      p_session_id: session.sessionId,
+      p_session_secret: session.sessionSecret,
+      p_action: 'identity.context',
+      p_payload: {},
+    });
+    if (!identity?.ok || identity.access_role !== 'system_owner') {
+      sendJson(res, 403, { ok: false, code: 'RESULT_DEVELOPER_REQUIRED' });
+      return;
+    }
+  }
   if (action === 'students.upsert' || action === 'students.archive') {
     sendJson(res, 403, { ok: false, code: 'RESULT_STUDENT_MUTATION_REGISTRY_ONLY' });
     return;
@@ -338,5 +352,4 @@ module.exports = async function resultData(req, res) {
   }
   sendJson(res, 200, payload);
 };
-
 
