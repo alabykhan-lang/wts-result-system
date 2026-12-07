@@ -63,6 +63,8 @@ Settings shows Agent access keys only for the existing central `system_owner`
 account. The Results server checks that same validated role before listing,
 creating or cancelling keys. Proprietor and other management accounts do not
 qualify. Key scopes, storage and use are unchanged.
+Returning to sign-in clears the cached identity and key contents immediately;
+pending key responses cannot restore them after developer access ends.
 
 ---
 

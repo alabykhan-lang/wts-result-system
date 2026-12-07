@@ -2213,14 +2213,14 @@ function checkSession(){
 }
 
 function showAuthScreen(){
+  CURRENT_USER=null;
+  CURRENT_AUTH_MODE=null;
+  CURRENT_PERMISSIONS=[];
+  RESULT_WRITE_ENABLED=false;
+  updateAgentKeyVisibility();
   var a=document.getElementById('auth-screen');
   if(a)a.style.display='flex';
   document.body.classList.remove('results-management-mode');
-  var keys=document.getElementById('agent-access-keys');
-  if(keys)keys.removeAttribute('data-owner-visible');
-  AGENT_KEYS=null;
-  var secret=document.getElementById('agent-key-created');
-  if(secret){secret.innerHTML='';secret.style.display='none';}
 }
 
 function filterCardByClass(key){
@@ -6092,6 +6092,7 @@ function loadAgentKeys(){
     renderAgentKeys();
     return AGENT_KEYS;
   }).catch(function(error){
+    if(!canManageAgentKeys())return null;
     AGENT_KEYS=null;
     list.innerHTML='<div style="font-size:.78rem;color:#991b1b">'+escapeHtml(agentKeyError(error))+'</div>';
     return null;

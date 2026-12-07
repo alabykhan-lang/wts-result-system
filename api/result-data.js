@@ -43,7 +43,7 @@ module.exports = async function resultData(req, res) {
       p_action: 'identity.context',
       p_payload: {},
     });
-    if (!identity?.ok || identity.access_role !== 'system_owner') {
+    if (identity?.ok !== true || identity.access_role !== 'system_owner') {
       sendJson(res, 403, { ok: false, code: 'RESULT_DEVELOPER_REQUIRED' });
       return;
     }
@@ -352,4 +352,3 @@ module.exports = async function resultData(req, res) {
   }
   sendJson(res, 200, payload);
 };
-
