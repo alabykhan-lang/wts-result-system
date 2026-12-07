@@ -1792,6 +1792,8 @@ function resultDataRequest(action,payload){
     method:'POST',credentials:'same-origin',
     headers:{'Accept':'application/json','Content-Type':'application/json'},
     body:JSON.stringify({action:action,payload:payload||{}}),
+    // Each score request is small; let an exit flush finish after navigation.
+    keepalive:action==='scores.enter',
     cache:'no-store'
   }).then(function(res){
     return res.text().then(function(raw){
@@ -2583,14 +2585,7 @@ function renderCurrentPageAfterSync(){
     populateCardSel();
     if(selector&&sid){
       selector.value=sid;
-      var pubSet={};
-      subjects().forEach(function(subj,idx){var sIdx=Number(subj.index!==undefined?subj.index:idx);if(isPublished(CLS,sIdx))pubSet[sIdx]=true;});
-      var wrap=document.getElementById('rc-wrap');
-      if(wrap)wrap.innerHTML=buildCard(
-        sid,TERM,getActiveSession(),DB_SCORES[sid]||{},
-        DB_TRAITS[sid]||{affective:{},psychomotor:{}},
-        DB_FEES[sid]||{},DB_REMARKS[sid]||{},pubSet
-      );
+      renderCard().catch(function(){});
     }
   }
   var modal=document.getElementById('modal-profile');
@@ -4288,7 +4283,9 @@ function scoreSaveMessage(error){
   if(code==='RESULT_CLASS_SCOPE_DENIED'||code==='RESULT_SUBJECT_SCOPE_DENIED')return 'Save failed — not recorded: this class or subject is not assigned.';
   if(code==='RESULT_PERMISSION_DENIED')return 'Save failed — not recorded: score-entry permission is required.';
   if(error&&error.error_detail)return 'Save failed — '+error.error_detail;
-  return 'Save failed — not recorded'+(code?' ('+code+')':'');
+  if(code==='RESULT_SCORE_NOT_CONFIRMED')return 'Save not confirmed. Your edits are kept here; tap Save Draft to retry.';
+  if(code==='RESULT_SCORE_VALUES_MISSING')return 'Save failed — the latest marks are missing from the database. Your edits are kept here; tap Save Draft to retry.';
+  return 'Save failed'+(code?' ('+code+')':'')+'. Your edits are kept here.';
 }
 function scoreSaveRetryable(error){
   var code=String((error&&(error.code||error.message))||'');
@@ -4301,33 +4298,30 @@ function queueScoreSave(studentId,subjectIdx){
   clearTimeout(SCORE_SAVE_TIMERS[key]);
   SCORE_SAVE_TIMERS[key]=setTimeout(function(){
     delete SCORE_SAVE_TIMERS[key];
+    if(!SCORE_DRAFTS[key]&&!SCORE_CLEARS[key])return;
     var version=SCORE_SAVE_VERSIONS[key]||0;
-    function attempt(triesLeft){
+    function save(){
       var score=scoreDraft(studentId,subjectIdx);
-      scoreStatus(studentId,subjectIdx,triesLeft<3?'Retrying…':'Saving…','var(--gold2)');
+      scoreStatus(studentId,subjectIdx,'Saving…','var(--gold2)');
       dbUpsertScore(studentId,subjectIdx,score.ca1,score.ca2,score.ca3,score.exam)
         .then(function(response){
           return confirmedScoreResponse(studentId,subjectIdx,response,version);
         })
         .catch(function(error){
           if(SCORE_SAVE_VERSIONS[key]!==version)return;   // a newer edit superseded this one
-          if(triesLeft>1&&scoreSaveRetryable(error)){
-            setTimeout(function(){attempt(triesLeft-1);},800);
-            return;
-          }
+          // The shared write queue already retries and checks stored values.
           var detail = error && (error.error_detail || error.code);
-          scoreStatus(studentId,subjectIdx,detail ? ('Save failed ('+detail+')') : 'Save failed — not recorded','#991b1b');
-          showToast(scoreSaveMessage(error),'error');
-          console.error('Score save failed:',error);
+          scoreStatus(studentId,subjectIdx,error&&error.code==='RESULT_SCORE_NOT_CONFIRMED'?'Save not confirmed':(detail ? ('Save failed ('+detail+')') : 'Save failed'),error&&error.code==='RESULT_SCORE_NOT_CONFIRMED'?'var(--gold2)':'#991b1b');
+          showToast(scoreSaveMessage(error),error&&error.code==='RESULT_SCORE_NOT_CONFIRMED'?'warning':'error');
         });
     }
-    attempt(3);
+    save();
   },700);
 }
 // Sends every mark still sitting in a local draft, right now. Called before the
 // sheet closes, before another subject opens, and when the app loses focus, so a
 // teacher tapping away quickly can never leave a typed mark unsent.
-function flushScoreSaves(){
+function flushScoreSaves(urgent){
   Object.keys(SCORE_SAVE_TIMERS).forEach(function(key){
     if(SCORE_SAVE_TIMERS[key])clearTimeout(SCORE_SAVE_TIMERS[key]);
     delete SCORE_SAVE_TIMERS[key];
@@ -4346,14 +4340,14 @@ function flushScoreSaves(){
     if(!entered&&!flaggedClear)return;
     SCORE_SAVE_VERSIONS[key]=(SCORE_SAVE_VERSIONS[key]||0)+1;
     var version=SCORE_SAVE_VERSIONS[key];
-    jobs.push(dbUpsertScore(studentId,subjectIdx,draft.ca1,draft.ca2,draft.ca3,draft.exam)
+    jobs.push(dbUpsertScore(studentId,subjectIdx,draft.ca1,draft.ca2,draft.ca3,draft.exam,urgent===true)
       .then(function(response){return confirmedScoreResponse(studentId,subjectIdx,response,version);})
-      .catch(function(error){console.error('Flush save failed:',error);return null;}));
+      .catch(function(){return null;}));
   });
   return Promise.all(jobs);
 }
-document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')flushScoreSaves();});
-window.addEventListener('pagehide',function(){flushScoreSaves();});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')flushScoreSaves(true);});
+window.addEventListener('pagehide',function(){flushScoreSaves(true);});
 function openSheet(idx){
   flushScoreSaves();
   var students=rosterOf(CLS);
@@ -4431,7 +4425,13 @@ function closeSheet(){
   renderScoreGrid();
 }
 
-function dbUpsertScore(studentId,subjectIdx,ca1,ca2,ca3,exam){
+// Serialize writes: autosave, Save Draft and focus-loss flushes share one queue.
+// Each write also refreshes staff analyses in the database; a whole class of
+// concurrent, unchanged upserts needlessly contends for those same rows.
+var SCORE_WRITE_QUEUE=Promise.resolve();
+var SCORE_WRITE_PENDING={};
+var SCORE_ROW_ACTIVE={};
+function dbUpsertScore(studentId,subjectIdx,ca1,ca2,ca3,exam,urgent){
   // Convert empty strings to null; never send NaN or a browser-only value.
   function n(v){
     if(v===''||v===null||v===undefined)return null;
@@ -4451,14 +4451,79 @@ function dbUpsertScore(studentId,subjectIdx,ca1,ca2,ca3,exam){
   });
   var ck=dbClassKey(CLS);
   if(isCentralAuth()){
-    return resultDataRequest('scores.enter',{
+    var superseded=false;
+    var payload={
       student_id:studentId,
       class_key:ck,
       subject_index:subjectIdx,
       term:TERM,
       academic_session:getActiveSession(),
       ca1:d.ca1,ca2:d.ca2,ca3:d.ca3,exam:d.exam,clear:clear
-    });
+    };
+    function checkStored(error){
+      return resultDataRequest('read.scores',{
+        student_id:studentId,class_key:ck,subject_index:subjectIdx,
+        term:payload.term,academic_session:payload.academic_session
+      }).then(function(result){
+        if(result.ok!==true||!Array.isArray(result.rows))throw {code:'RESULT_SCORE_NOT_CONFIRMED'};
+        var row=result.rows[0]||{};
+        var matches=['ca1','ca2','ca3','exam'].every(function(field){
+          if(clear.indexOf(field)>-1)return n(row[field])===null;
+          return d[field]===null||n(row[field])===d[field];
+        });
+        if(matches)return {ok:true,persisted:true,score:row};
+        throw {code:'RESULT_SCORE_VALUES_MISSING',cause_code:error&&error.code};
+      },function(){throw {code:'RESULT_SCORE_NOT_CONFIRMED'};});
+    }
+    function attempt(left){
+      if(superseded)return Promise.reject({code:'RESULT_SCORE_SUPERSEDED'});
+      return resultDataRequest('scores.enter',payload).catch(function(error){
+        if(superseded)throw {code:'RESULT_SCORE_SUPERSEDED'};
+        if(!scoreSaveRetryable(error))throw error;
+        return checkStored(error).catch(function(checked){
+          if(left>1)return new Promise(function(resolve){setTimeout(resolve,800);}).then(function(){return attempt(left-1);});
+          throw checked;
+        });
+      });
+    }
+    var requestKey=JSON.stringify(payload);
+    var rowKey=JSON.stringify([ck,payload.academic_session,payload.term,studentId,subjectIdx]);
+    var pending=SCORE_WRITE_PENDING[rowKey];
+    if(pending&&pending.key===requestKey){
+      if(urgent)pending.start().catch(function(){});
+      return pending.request;
+    }
+    // A queued older value must never run after an urgent newer edit.
+    if(pending)pending.supersede();
+    var resolveRequest,rejectRequest,started=false;
+    var request=new Promise(function(resolve,reject){resolveRequest=resolve;rejectRequest=reject;});
+    function start(){
+      if(started)return request;
+      // Urgent delivery may bypass OTHER rows, but must never overtake an
+      // older write for this row, including a write waiting to retry.
+      var active=SCORE_ROW_ACTIVE[rowKey];
+      if(active)return active.catch(function(){}).then(start);
+      started=true;
+      SCORE_ROW_ACTIVE[rowKey]=request;
+      attempt(3).then(resolveRequest,rejectRequest);
+      return request;
+    }
+    function supersede(){
+      superseded=true;
+      if(!started){started=true;rejectRequest({code:'RESULT_SCORE_SUPERSEDED'});}
+    }
+    var entry={key:requestKey,request:request,start:start,supersede:supersede};
+    SCORE_WRITE_PENDING[rowKey]=entry;
+    function settled(){
+      if(SCORE_WRITE_PENDING[rowKey]===entry)delete SCORE_WRITE_PENDING[rowKey];
+      if(SCORE_ROW_ACTIVE[rowKey]===request)delete SCORE_ROW_ACTIVE[rowKey];
+    }
+    request.then(settled,settled);
+    var scheduled=SCORE_WRITE_QUEUE.then(start);
+    SCORE_WRITE_QUEUE=scheduled.catch(function(){});
+    // Hidden/exiting pages send different rows without waiting for the queue.
+    if(urgent)start().catch(function(){});
+    return request;
   }
   return Promise.reject({code:'RESULT_CENTRAL_SESSION_REQUIRED'});
 }
@@ -4471,29 +4536,39 @@ function saveDraft(){
   students.forEach(function(student){
     var key=scoreDraftKey(student.id,idx);
     clearTimeout(SCORE_SAVE_TIMERS[key]);
+    delete SCORE_SAVE_TIMERS[key];
+    // Already confirmed rows need no write or audit/analysis refresh.
+    if(!SCORE_DRAFTS[key]&&!SCORE_CLEARS[key])return;
     var score=scoreDraft(student.id,idx);
     var hasActualScore=[score.ca1,score.ca2,score.ca3,score.exam].some(function(v){
       return v!==null&&v!==undefined&&v!=='';
     });
     // Do not create database records for students with no entered marks.
     // Their empty cells remain UI-only until an actual score is saved.
-    if(!hasActualScore)return;
+    if(!hasActualScore&&!(SCORE_CLEARS[key]&&Object.keys(SCORE_CLEARS[key]).length))return;
     SCORE_SAVE_VERSIONS[key]=(SCORE_SAVE_VERSIONS[key]||0)+1;
     var version=SCORE_SAVE_VERSIONS[key];
     scoreStatus(student.id,idx,'Saving…','var(--gold2)');
     jobs.push(dbUpsertScore(student.id,idx,score.ca1,score.ca2,score.ca3,score.exam)
       .then(function(response){
         return confirmedScoreResponse(student.id,idx,response,version);
+      }).catch(function(error){
+        if(SCORE_SAVE_VERSIONS[key]!==version)return {saveError:{code:'RESULT_SCORE_NOT_CONFIRMED'}};
+        scoreStatus(student.id,idx,error&&error.code==='RESULT_SCORE_NOT_CONFIRMED'?'Save not confirmed':'Save failed',error&&error.code==='RESULT_SCORE_NOT_CONFIRMED'?'var(--gold2)':'#991b1b');
+        return {saveError:error};
       }));
   });
   if(!jobs.length){
-    showToast('No scores entered yet.');
+    showToast('No pending edits.');
     return;
   }
   showLoad('Saving…');
-  Promise.all(jobs).then(function(){
+  return Promise.all(jobs).then(function(results){
     hideLoad();
+    var failed=results.find(function(result){return result&&result.saveError;});
+    if(failed){showToast(scoreSaveMessage(failed.saveError),failed.saveError.code==='RESULT_SCORE_NOT_CONFIRMED'?'warning':'error');return false;}
     showToast('Saved');
+    return true;
   }).catch(function(error){
     hideLoad();
     showToast(scoreSaveMessage(error),'error');
@@ -4510,7 +4585,7 @@ function togglePublish(){
       document.getElementById('sheet-pub-badge').style.display='none';
       var btn=document.getElementById('publish-btn');
       btn.textContent='Publish Subject';btn.className='btn btn-primary';
-      showToast('Unpublished - removed from broadsheet and cards');
+      showToast('Unpublished - removed from broadsheet');
       renderScoreGrid();
     });
   }else{
@@ -5215,6 +5290,41 @@ window.addEventListener('afterprint',resetReportCardPrintFit);
 // ============================================================
 // RESULT CARD
 // ============================================================
+// Report percentages share one calculation. Keep studentSummary/getRanks
+// unchanged: ranking is outside this report-card correction.
+function reportPercentage(scoreMap,subjs){
+  var tots={},grand=0,maximum=0,cnt=0,pass=0;
+  subjs.forEach(function(subj,i){
+    var idx=Number(subj.index!==undefined?subj.index:i);
+    var score=scoreMap[idx];
+    var total=computeTotal(score);
+    tots[idx]=total;
+    if(total==='')return;
+    grand+=total;
+    maximum+=scoreNumber(score.exam)===null?30:100;
+    cnt++;
+    if(total>=40)pass++;
+  });
+  return {tots:tots,grand:cnt?grand:'',cnt:cnt,pass:pass,maximum:maximum,
+    avg:maximum?Math.round(grand/maximum*1000)/10:''};
+}
+function reportClassSnapshot(students,rows){
+  var scores={},summaries={},subjs=subjects();
+  rows.forEach(function(row){
+    if(!scores[row.student_id])scores[row.student_id]={};
+    scores[row.student_id][row.subject_index]=row;
+  });
+  var percentages=[];
+  students.forEach(function(student){
+    var summary=reportPercentage(scores[student.id]||{},subjs);
+    summaries[student.id]=summary;
+    if(summary.avg!=='')percentages.push(summary.avg);
+  });
+  return {students:students,scores:scores,summaries:summaries,
+    average:percentages.length?Math.round(percentages.reduce(function(a,b){return a+b;},0)/percentages.length*10)/10:'--',
+    highest:percentages.length?Math.max.apply(null,percentages):'--',
+    lowest:percentages.length?Math.min.apply(null,percentages):'--'};
+}
 function populateCardSel(){
   var sel=document.getElementById('rc-stu');
   var cur=sel.value;
@@ -5268,22 +5378,21 @@ function renderCard(){
   var request=readOnlyOrAction('report_cards.generate',{
     class_key:dbClassKey(CLS,session),term:cardTerm,academic_session:session
   }).then(function(){return Promise.all([
-    dbGet('scores?student_id=eq.'+sid+'&term=eq.'+encodeURIComponent(cardTerm)),
+    dbGet('scores?class_key=eq.'+encodeURIComponent(dbClassKey(CLS,session))+'&term=eq.'+encodeURIComponent(cardTerm)+'&academic_session=eq.'+encodeURIComponent(session)),
     dbGet('traits?student_id=eq.'+sid+'&term=eq.'+encodeURIComponent(cardTerm)),
     dbGet('fees?student_id=eq.'+sid+'&term=eq.'+encodeURIComponent(cardTerm)),
     dbGet('remarks?student_id=eq.'+sid+'&term=eq.'+encodeURIComponent(cardTerm)),
-    dbGet('published_subjects?class_key=eq.'+encodeURIComponent(dbClassKey(CLS,session))+'&term=eq.'+encodeURIComponent(cardTerm))
+    dbGet('students?class_key=eq.'+encodeURIComponent(dbClassKey(CLS,session)))
   ]);}).then(function(res){
     var scoreMap={};
-    (res[0]||[]).forEach(function(s){scoreMap[s.subject_index]={ca1:scoreCellValue(s.ca1),ca2:scoreCellValue(s.ca2),ca3:scoreCellValue(s.ca3),exam:scoreCellValue(s.exam)};});
+    (res[0]||[]).filter(function(s){return s.student_id===sid;}).forEach(function(s){scoreMap[s.subject_index]={ca1:scoreCellValue(s.ca1),ca2:scoreCellValue(s.ca2),ca3:scoreCellValue(s.ca3),exam:scoreCellValue(s.exam)};});
     var traitMap={affective:{},psychomotor:{}};
     (res[1]||[]).forEach(function(t){if(t.trait_type==='affective')traitMap.affective[t.trait_name]=t.rating;else traitMap.psychomotor[t.trait_name]=t.rating;});
     var feeData=(res[2]||[])[0]||{};
     var remData=(res[3]||[])[0]||{};
-    var pubSet={};
-    (res[4]||[]).forEach(function(r){pubSet[r.subject_index]=true;});
     hideLoad();
-    wrap.innerHTML=buildCard(sid,cardTerm,session,scoreMap,traitMap,feeData,remData,pubSet);
+    var snapshot=reportClassSnapshot(res[4]||[],res[0]||[]);
+    wrap.innerHTML=buildCard(sid,cardTerm,session,scoreMap,traitMap,feeData,remData,snapshot);
     return true;
   }).catch(function(e){
     hideLoad();
@@ -5312,12 +5421,11 @@ function printAll(){
     dbGet('traits?class_key=eq.'+encodeURIComponent(dbClassKey(CLS))+'&term=eq.'+encodeURIComponent(cardTerm)),
     dbGet('fees?class_key=eq.'+encodeURIComponent(dbClassKey(CLS))+'&term=eq.'+encodeURIComponent(cardTerm)),
     dbGet('remarks?class_key=eq.'+encodeURIComponent(dbClassKey(CLS))+'&term=eq.'+encodeURIComponent(cardTerm)),
-    dbGet('published_subjects?class_key=eq.'+encodeURIComponent(dbClassKey(CLS))+'&term=eq.'+encodeURIComponent(cardTerm))
+    dbGet('students?class_key=eq.'+encodeURIComponent(dbClassKey(CLS,session)))
   ]);}).then(function(res){
-    // Build pubSet
-    var pubSet={};
-    (res[4]||[]).forEach(function(r){pubSet[r.subject_index]=true;});
     // Build per-student maps
+    students=res[4]||[];
+    var snapshot=reportClassSnapshot(students,res[0]||[]);
     var allScores={};var allTraits={};var allFees={};var allRemarks={};
     (res[0]||[]).forEach(function(s){
       if(!allScores[s.student_id])allScores[s.student_id]={};
@@ -5338,7 +5446,7 @@ function printAll(){
         allTraits[s.id]||{affective:{},psychomotor:{}},
         allFees[s.id]||{},
         allRemarks[s.id]||{},
-        pubSet
+        snapshot
       );
     }).join('');
     setTimeout(function(){
@@ -5352,8 +5460,8 @@ function printAll(){
   });
 }
 
-function buildCard(sid,term,session,scoreMap,traitMap,feeData,remData,pubSet){
-  var students=DB_STUDENTS[CLS]||[];
+function buildCard(sid,term,session,scoreMap,traitMap,feeData,remData,snapshot){
+  var students=snapshot.students;
   var s=students.find(function(x){return x.id===sid;});
   if(!s)return'';
   var subjs=subjects();
@@ -5363,47 +5471,19 @@ function buildCard(sid,term,session,scoreMap,traitMap,feeData,remData,pubSet){
   var rem=remData||DB_REMARKS[sid]||{};
   var traits=traitMap||DB_TRAITS[sid]||{affective:{},psychomotor:{}};
   var aff=traits.affective||{};var psy=traits.psychomotor||{};
-  // pubSet: {subjectIndex: true} - only subjects published for this specific term
-  var cardPubSet=pubSet||null;
   var n=students.length;
   var sec=getSections();
   var school=getSchool();
   var cfg=getCfg();var sig=cfg.signature||{};
 
-  // Class averages use global scores (other students already loaded for this term)
-  var allAvgs=students.map(function(st){
-    if(st.id===sid){
-      // Use isolated scoreMap for this student
-      var subjs2=subjects();var grand2=0;var cnt2=0;
-      subjs2.forEach(function(s2,i){
-        var sIdx=Number(s2.index!==undefined?s2.index:i);
-        if(!cardPubSet||!cardPubSet[sIdx])return;
-        var t2=computeTotal(sc[sIdx]);
-        if(t2!==''){grand2+=t2;cnt2++;}
-      });
-      return cnt2?Math.round(grand2/cnt2*10)/10:'';
-    }
-    return studentSummary(st.id).avg;
-  }).filter(function(x){return x!=='';});
-  var classAvg=allAvgs.length?Math.round(allAvgs.reduce(function(a,x){return a+x;},0)/allAvgs.length*10)/10:'--';
-  var lowestAvg=allAvgs.length?Math.min.apply(null,allAvgs):'--';
-  var highestAvg=allAvgs.length?Math.max.apply(null,allAvgs):'--';
-  // Calculate totals using ISOLATED scoreMap and cardPubSet - strict term compliance
-  var tots={},grand=0,cnt=0,pass=0;
-  subjs.forEach(function(s,i){
-    var sIdx=Number(s.index!==undefined?s.index:i);
-    var t=computeTotal(sc[sIdx]);
-    tots[sIdx]=t;
-    var iPub=cardPubSet?!!cardPubSet[sIdx]:isPublished(CLS,sIdx);
-    if(t!==''&&iPub){grand+=t;cnt++;if(t>=40)pass++;}
-  });
-  var avg=cnt?Math.round(grand/cnt*10)/10:'';
-  grand=cnt?grand:'';
+  var classAvg=snapshot.average,lowestAvg=snapshot.lowest,highestAvg=snapshot.highest;
+  var summary=snapshot.summaries[sid];
+  var tots=summary.tots,grand=summary.grand,cnt=summary.cnt,pass=summary.pass,avg=summary.avg;
 
   var subjStats={};
   subjs.forEach(function(s,i){
     var sIdx=Number(s.index!==undefined?s.index:i);
-    var all=students.map(function(st){var ss=DB_SCORES[st.id]||{};return computeTotal(ss[sIdx]);}).filter(function(x){return x!=='';});
+    var all=students.map(function(st){var ss=snapshot.scores[st.id]||{};return computeTotal(ss[sIdx]);}).filter(function(x){return x!=='';});
     var hi=all.length?Math.max.apply(null,all):'--';
     var ca=all.length?Math.round(all.reduce(function(a,x){return a+x;},0)/all.length*10)/10:'--';
     var sorted=all.slice().sort(function(a,b){return b-a;});
@@ -5471,13 +5551,13 @@ function buildCard(sid,term,session,scoreMap,traitMap,feeData,remData,pubSet){
     h+='<table style="width:100%;border-collapse:collapse;border-bottom:1px solid '+BORDER+';font-size:8pt">'
       +'<tr>'
       +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">No. of students: <strong>'+n+'</strong></td>'
-      +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">'+personWord(CLS,false)+' avg: <strong>'+(avg!==''?avg:'--')+'</strong></td>'
-      +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">Class avg: <strong>'+classAvg+'</strong></td>'
+      +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">'+personWord(CLS,false)+' percentage: <strong>'+(avg!==''?avg.toFixed(1)+'%':'--')+'</strong></td>'
+      +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">Class average: <strong>'+(classAvg==='--'?'--':classAvg.toFixed(1)+'%')+'</strong></td>'
       +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">Overall total: <strong>'+(grand!==''?grand:'--')+'</strong></td>'
       +'</tr>'
       +'<tr>'
-      +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">Lowest avg: <strong>'+lowestAvg+'</strong></td>'
-      +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">Highest avg: <strong>'+highestAvg+'</strong></td>'
+      +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">Class lowest: <strong>'+(lowestAvg==='--'?'--':lowestAvg.toFixed(1)+'%')+'</strong></td>'
+      +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">Class highest: <strong>'+(highestAvg==='--'?'--':highestAvg.toFixed(1)+'%')+'</strong></td>'
       +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">Overall performance: <strong style="color:'+gc(avg)+'">'+overallPerf+'</strong></td>'
       +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">Days school ended: --</td>'
       +'</tr>'
@@ -5502,8 +5582,8 @@ function buildCard(sid,term,session,scoreMap,traitMap,feeData,remData,pubSet){
         var sIdx=Number(subj.index!==undefined?subj.index:i);
         var sName=subj.name||String(subj);
         var rb=i%2===0?WHITE:MINT;
-        var iPub=cardPubSet?!!cardPubSet[sIdx]:isPublished(CLS,sIdx);
-        if(!iPub){return'';}
+        // Show the same recorded subjects used by the percentage calculation.
+        if(!students.some(function(student){return computeTotal((snapshot.scores[student.id]||{})[sIdx])!=='';}))return '';
         var r2=sc[sIdx]||{};var t=tots[sIdx];var gd=getGrade(t);var ss=subjStats[sIdx]||{hi:'--',ca:'--',pos:'--'};
         var hasCa=(r2.ca1!==undefined&&r2.ca1!==''&&r2.ca1!==null)||(r2.ca2!==undefined&&r2.ca2!==''&&r2.ca2!==null)||(r2.ca3!==undefined&&r2.ca3!==''&&r2.ca3!==null);
         var caTotal=hasCa?Math.min(30,Number(r2.ca1||0)+Number(r2.ca2||0)+Number(r2.ca3||0)):'';
