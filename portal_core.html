@@ -1133,7 +1133,9 @@ html.pintro-lock{overflow:hidden}
       </div>
       <button class="btn btn-gold btn-sm" onclick="refreshCard()">&#8635; Refresh Data</button>
       <button class="btn btn-primary btn-sm" onclick="printCard()">Print Card</button>
+      <button class="btn btn-outline btn-sm" onclick="downloadCardPdf()">Download Card</button>
       <button class="btn btn-outline btn-sm" onclick="printAll()">Print All</button>
+      <button class="btn btn-outline btn-sm" onclick="downloadAllCardPdfs()">Download All</button>
     </div>
 
     <div id="rc-wrap"></div>
@@ -4921,7 +4923,9 @@ function fillPortalPrintWindow(win,title,html,rootId,extraCss){
       try {
         if (window.AndroidPrint && typeof window.AndroidPrint.printPage === 'function') {
           if (isReportCard) {
-            if (typeof window.AndroidPrint.printPortrait === 'function') {
+            if (typeof window.AndroidPrint.printPortraitNamed === 'function') {
+              window.AndroidPrint.printPortraitNamed(title);
+            } else if (typeof window.AndroidPrint.printPortrait === 'function') {
               window.AndroidPrint.printPortrait();
             } else {
               window.AndroidPrint.printPage('portrait');
@@ -4970,17 +4974,43 @@ function printBroadsheet(){
 function printCard(){
   var sid=document.getElementById('rc-stu').value;
   if(!sid){showToast('Select a student first','error');return;}
-  var win=openPortalPrintWindow('Report Card');
+  var title=reportCardDocumentTitle();
+  var win=openPortalPrintWindow(title);
   if(!win)return;
   refreshCard({silent:true}).then(function(){
     var wrap=document.getElementById('rc-wrap');
     if(!wrap)throw new Error('CARD_NOT_RENDERED');
     fitReportCardsToOnePage();
-    fillPortalPrintWindow(win,'Report Card',wrap.innerHTML,'rc-wrap');
+    fillPortalPrintWindow(win,title,wrap.innerHTML,'rc-wrap');
     setTimeout(resetReportCardPrintFit,100);
   }).catch(function(error){try{win.close();}catch(ignore){}
     showToast(error&&error.code?resultContextMessage(error):'Report-card permission required','error');
   });
+}
+
+function reportCardDocumentTitle(){
+  var label=(DEPTS[CLS]&&DEPTS[CLS].label)||CLS||'Class';
+  var term=String(TERM||'Term').replace(/^1st Term$/i,'first term').replace(/^2nd Term$/i,'second term').replace(/^3rd Term$/i,'third term').toLowerCase();
+  return label+' '+term+' report card';
+}
+function reportCardDownloadUrl(studentId){
+  var params=new URLSearchParams({class_key:dbClassKey(CLS,getActiveSession()),term:TERM,academic_session:getActiveSession()});
+  if(studentId)params.set('student_id',studentId);
+  return '/api/report-card-pdf?'+params.toString();
+}
+function startReportCardDownload(studentId){
+  var link=document.createElement('a');link.href=reportCardDownloadUrl(studentId);link.rel='noopener';link.style.display='none';
+  document.body.appendChild(link);try{link.click();}finally{setTimeout(function(){link.remove();},1000);}
+}
+function downloadCardPdf(){
+  var sid=document.getElementById('rc-stu').value;
+  if(!sid){showToast('Select a student first','error');return;}
+  startReportCardDownload(sid);
+}
+function downloadAllCardPdfs(){
+  var students=rosterOf(CLS);
+  if(!students.length){showToast('No '+personWord(CLS,true).toLowerCase()+' to download','error');return;}
+  startReportCardDownload('');
 }
 function renderBroadsheet(){
   if(BROADSHEET_DATA){renderSelectedSubjectBroadsheet();return;}
@@ -5405,7 +5435,7 @@ function renderCard(){
 function printAll(){
   var students=rosterOf(CLS);
   if(!students.length){showToast('No '+personWord(CLS,true).toLowerCase()+' to print','error');return;}
-  var printWindow=openPortalPrintWindow('All Report Cards');
+  var printWindow=openPortalPrintWindow(reportCardDocumentTitle()+'s');
   if(!printWindow)return;
   var cardTerm=TERM;
   var session=getActiveSession();
@@ -5451,7 +5481,7 @@ function printAll(){
     }).join('');
     setTimeout(function(){
       fitReportCardsToOnePage();
-      fillPortalPrintWindow(printWindow,'All Report Cards',wrap.innerHTML,'rc-wrap');
+      fillPortalPrintWindow(printWindow,reportCardDocumentTitle()+'s',wrap.innerHTML,'rc-wrap');
       setTimeout(resetReportCardPrintFit,100);
     },400);
   }).catch(function(e){

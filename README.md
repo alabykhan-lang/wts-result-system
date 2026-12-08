@@ -55,8 +55,9 @@ GitHub Actions can also build the APK from the **Build Android APK** workflow an
 Deployed on [Vercel](https://vercel.com) — automatic deployment on every push to main.
 
 The first web paint, sign-in and loading screens use the school crest and navy
-background. The Android wrapper also needs version 1.0.2 or later to cover the
-native launch window before the website starts rendering; a website deployment
+background. The Android wrapper also needs version 1.0.3 or later to cover the
+native launch window before the website starts rendering and to use named
+report-card print jobs; a website deployment
 cannot replace the launch window in an already installed APK.
 
 Settings shows Agent access keys only for the existing central `system_owner`

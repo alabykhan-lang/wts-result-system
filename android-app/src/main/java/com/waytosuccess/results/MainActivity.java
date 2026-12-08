@@ -21,6 +21,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.URLUtil;
 
 public class MainActivity extends Activity {
     private static final String PORTAL_URL = "https://wts-result-system.vercel.app/";
@@ -130,12 +131,8 @@ public class MainActivity extends Activity {
                 request.addRequestHeader("User-Agent", userAgent);
                 request.addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url));
                 request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                String suffix = ".bin";
-                if (mimeType != null && mimeType.contains("pdf")) suffix = ".pdf";
-                else if (mimeType != null && mimeType.contains("csv")) suffix = ".csv";
-                else if (mimeType != null && mimeType.contains("png")) suffix = ".png";
-                else if (mimeType != null && mimeType.contains("jpeg") || mimeType != null && mimeType.contains("jpg")) suffix = ".jpg";
-                String fileName = "wts-result-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(new java.util.Date()) + suffix;
+                String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
+                if (fileName == null || fileName.trim().isEmpty()) fileName = "wts-result-download";
                 request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
                 DownloadManager manager = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
                 manager.enqueue(request);
@@ -199,13 +196,18 @@ public class MainActivity extends Activity {
     }
 
     private void printCurrentPage() {
-        printCurrentPage(false);
+        printCurrentPage(false, null);
     }
 
     private void printCurrentPage(boolean isLandscape) {
+        printCurrentPage(isLandscape, null);
+    }
+
+    private void printCurrentPage(boolean isLandscape, String requestedJobName) {
         if (webView == null) return;
         PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
-        String jobName = getString(R.string.app_name) + " Print";
+        String jobName = requestedJobName == null || requestedJobName.trim().isEmpty()
+            ? getString(R.string.app_name) + " Print" : requestedJobName.trim();
         PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter(jobName);
         PrintAttributes.Builder builder = new PrintAttributes.Builder()
             .setColorMode(PrintAttributes.COLOR_MODE_COLOR);
@@ -255,9 +257,16 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void printPortraitNamed(String title) {
+            if (!bridgeAllowed()) return;
+            runOnUiThread(new Runnable() { @Override public void run() { printCurrentPage(false, title); } });
+        }
+
+        @JavascriptInterface
         public void printLandscape() {
             if (!bridgeAllowed()) return;
             printPage("landscape");
         }
+
     }
 }

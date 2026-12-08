@@ -1,0 +1,7 @@
+{
+  "name": "wts-result-system",
+  "private": true,
+  "dependencies": {
+    "pdfkit": "^0.21.0"
+  }
+}
