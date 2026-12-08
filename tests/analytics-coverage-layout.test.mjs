@@ -94,5 +94,8 @@ assert.ok(headerRule, 'shared score column sizing missing');
 assert.match(source, /\.sheet-header,\.sheet-row\{--score-sheet-columns:/, 'header and score rows must share identical tracks');
 assert.match(source, /\.score-sheet-table\{overflow-x:auto/, 'narrow phones must scroll the fixed-width score sheet');
 assert.match(source, /\.sc-inp\{width:100%;min-width:0;max-width:100%/, 'score boxes must fit their aligned cells');
+assert.match(source, /\.analytics-table-scroll\{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch\}/, 'analytics tables must support touch scrolling');
+assert.match(source, /#an-student-table\{min-width:900px\}/, 'the ranking table must stay readable instead of shrinking to the phone width');
+assert.match(source, /<div class="analytics-table-scroll">\s*<table class="data-table" id="an-student-table">/, 'the ranking table must sit inside its horizontal scroll area');
 
 console.log('Analytics coverage and score-column layout checks passed');
