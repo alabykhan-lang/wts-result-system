@@ -99,7 +99,7 @@ function summaries(students, scores, subjects) {
     const rows = scores[student.id] || {};
     const totals = {};
     let grand = 0;
-    let maximum = 0;
+    const maximum = subjects.length * 100;
     let count = 0;
     let passed = 0;
     subjects.forEach((subject) => {
@@ -108,11 +108,10 @@ function summaries(students, scores, subjects) {
       totals[subject.index] = total;
       if (total === '') return;
       grand += total;
-      maximum += hasValue(row.exam) ? 100 : 30;
       count += 1;
       if (total >= 40) passed += 1;
     });
-    const avg = maximum ? round1(grand / maximum * 100) : '';
+    const avg = count && maximum ? round1(grand / maximum * 100) : '';
     out[student.id] = { totals, grand: count ? grand : '', count, passed, avg };
     if (avg !== '') percentages.push(avg);
   });
@@ -181,17 +180,24 @@ async function readSettings(session) {
   return result.settings || {};
 }
 function subjectsFor(classKey, catalogRows, scoreRows) {
+  if (catalogRows && catalogRows.length) {
+    return catalogRows.filter((row) => row.active !== false
+      && !(classKey === 'primary2' && [5, 7].includes(Number(row.subject_index))))
+      .map((row) => ({ index: Number(row.subject_index), name: String(row.subject_name) }))
+      .sort((a, b) => a.index - b.index);
+  }
   const names = {};
-  (catalogRows || []).forEach((row) => {
-    if (row && row.subject_index !== undefined && row.subject_name) names[Number(row.subject_index)] = String(row.subject_name);
-  });
   (scoreRows || []).forEach((row) => {
     if (row && row.subject_index !== undefined && row.subject_name && !names[Number(row.subject_index)]) {
       names[Number(row.subject_index)] = String(row.subject_name);
     }
   });
   (DEFAULT_SUBJECTS[classKey] || []).forEach((name, index) => { if (!names[index]) names[index] = name; });
-  const indexes = new Set((scoreRows || []).map((row) => Number(row.subject_index)).filter((index) => Number.isFinite(index)));
+  if (classKey === 'primary2') {
+    names[11] = 'Quantitative Reasoning';
+    names[12] = 'Verbal Reasoning';
+  }
+  const indexes = new Set(Object.keys(names).map(Number).filter((index) => !(classKey === 'primary2' && [5, 7].includes(index))));
   return [...indexes].sort((a, b) => a - b).map((index) => ({ index, name: names[index] || `Subject ${index + 1}` }));
 }
 
@@ -415,7 +421,7 @@ module.exports = async function reportCardPdf(req, res) {
     const sections = { showHeader: true, showPhoto: true, showBio: true, showSummary: true, showSubjects: true, showAffective: true, showPsycho: true, showFees: true, showNextTerm: true, showAttendance: true, showSignature: true, ...(config.sections || {}) };
     const grades = Array.isArray(config.gradeScale) && config.gradeScale.length ? DEFAULT_GRADES.map((base, index) => ({ ...base, ...(config.gradeScale[index] || {}) })) : DEFAULT_GRADES;
     const remarksConfig = Array.isArray(config.remarks) && config.remarks.length ? config.remarks : DEFAULT_REMARKS;
-    const scoreSubjects = subjectList.filter((subject) => classStudents.some((student) => scoreTotal((scoreData[student.id] || {})[subject.index]) !== ''));
+    const scoreSubjects = subjectList;
     const subjectStats = {};
     scoreSubjects.forEach((subject) => {
       const totals = classStudents.map((student) => scoreTotal((scoreData[student.id] || {})[subject.index])).filter((total) => total !== '');

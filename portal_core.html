@@ -2801,7 +2801,8 @@ var DEFAULT_SUBJECT_CATALOG = {
     {index:7,name:"Social Studies",active:true},
     {index:8,name:"Cultural & Creative Arts",active:false},
     {index:9,name:"Computer Studies",active:false},
-    {index:10,name:"Religious & National Values",active:false}
+    {index:10,name:"Religious & National Values",active:false},
+    {index:11,name:"Yoruba",active:true}
   ],
   "primary1": [
     {index:0,name:"English Language",active:true},
@@ -3010,7 +3011,8 @@ function classSubjectList(classKey, options) {
   });
   if (!includeInactive) {
     list = list.filter(function(item) {
-      return item.active !== false;
+      // Primary 2 C.C.A. and History are legacy entries, not offered this term.
+      return item.active !== false && !(classKey === 'primary2' && (item.index === 5 || item.index === 7));
     });
   }
   return list;
@@ -3434,18 +3436,18 @@ function studentSummary(sid,options){
     tots[sIdx]=t;
     if(t!==''&&(includeUnpublished||isPublished(CLS,sIdx))){grand+=t;cnt++;if(t>=40)pass++;}
   });
-  var avg=cnt?Math.round(grand/cnt*10)/10:'';
+  var avg=cnt&&subjs.length?Math.round(grand/(subjs.length*100)*1000)/10:'';
   return{tots:tots,grand:cnt?grand:'',avg:avg,pass:cnt?pass:'',cnt:cnt};
 }
 
 function getRanks(){
   var students=DB_STUDENTS[CLS]||[];
   var rows=students.map(function(s){return Object.assign({},s,studentSummary(s.id));});
-  rows.sort(function(a,b){return(b.avg||0)-(a.avg||0);});
+  rows.sort(function(a,b){return(b.grand||0)-(a.grand||0);});
   var rank=1;
   rows.forEach(function(r,i){
-    if(r.avg==='')r.rank='';
-    else{r.rank=(i>0&&rows[i-1].avg===r.avg)?rows[i-1].rank:rank;rank=i+2;}
+    if(r.grand==='')r.rank='';
+    else{r.rank=(i>0&&rows[i-1].grand===r.grand)?rows[i-1].rank:rank;rank=i+2;}
   });
   var map={};rows.forEach(function(r){map[r.id]=r.rank;});
   return map;
@@ -3645,6 +3647,7 @@ function applyClassContext(key,selectedSession,selectedTerm,readOnly){
   setResultContext(key,selectedSession,selectedTerm,readOnly).then(function(){
     closeModal('modal-term');
     DB_SCORES={};DB_TRAITS={};DB_FEES={};DB_REMARKS={};
+    LOADED_CLASS_DATA_CONTEXT='';
     clearScoreDrafts();
     Object.keys(PUB_CACHE).forEach(function(k){delete PUB_CACHE[k];});
     var rcStu=document.getElementById('rc-stu');
@@ -5322,10 +5325,9 @@ window.addEventListener('afterprint',resetReportCardPrintFit);
 // ============================================================
 // RESULT CARD
 // ============================================================
-// Report percentages share one calculation. Keep studentSummary/getRanks
-// unchanged: ranking is outside this report-card correction.
+// Every offered subject contributes 100 to the class maximum, even with missing marks.
 function reportPercentage(scoreMap,subjs){
-  var tots={},grand=0,maximum=0,cnt=0,pass=0;
+  var tots={},grand=0,maximum=subjs.length*100,cnt=0,pass=0;
   subjs.forEach(function(subj,i){
     var idx=Number(subj.index!==undefined?subj.index:i);
     var score=scoreMap[idx];
@@ -5333,12 +5335,11 @@ function reportPercentage(scoreMap,subjs){
     tots[idx]=total;
     if(total==='')return;
     grand+=total;
-    maximum+=scoreNumber(score.exam)===null?30:100;
     cnt++;
     if(total>=40)pass++;
   });
   return {tots:tots,grand:cnt?grand:'',cnt:cnt,pass:pass,maximum:maximum,
-    avg:maximum?Math.round(grand/maximum*1000)/10:''};
+    avg:cnt&&maximum?Math.round(grand/maximum*1000)/10:''};
 }
 function reportClassSnapshot(students,rows){
   var scores={},summaries={},subjs=subjects();
@@ -5804,7 +5805,7 @@ function renderAllClassAnalytics(key){
   if(!tbody)return;
   var rows=ALL_CLASS_ANALYTICS_CACHE[key]||{};
   var unavailable=0,loaded=0;
-  tbody.innerHTML=[CLS].map(function(classKey){
+  tbody.innerHTML=ALL_CLASSES.map(function(classKey){
     var item=rows[classKey],label=DEPTS[classKey]?DEPTS[classKey].label:classKey;
     if(!item){unavailable++;return '<tr><td>'+escapeHtml(label)+'</td><td colspan="5" style="color:#aaa">Could not load</td></tr>';}
     loaded++;
@@ -5827,13 +5828,12 @@ function loadAllClassAnalytics(){
   if(ALL_CLASS_ANALYTICS_CACHE[key]&&Date.now()-(ALL_CLASS_ANALYTICS_CACHE_AT[key]||0)<15000){renderAllClassAnalytics(key);return;}
   if(ALL_CLASS_ANALYTICS_PROMISES[key])return;
   var version=ALL_CLASS_ANALYTICS_VERSIONS[key]||0;
-  var selectedClass=CLS;
   var rows={};
   var nextIndex=0;
   function worker(){
     var classIndex=nextIndex++;
-    if(classIndex>=1)return Promise.resolve();
-    var classKey=selectedClass;
+    if(classIndex>=ALL_CLASSES.length)return Promise.resolve();
+    var classKey=ALL_CLASSES[classIndex];
     var classQuery='class_key=eq.'+encodeURIComponent(dbClassKey(classKey))+'&academic_session=eq.'+encodeURIComponent(getActiveSession());
     return Promise.all([
       dbGet('students?'+classQuery+'&order=created_at.asc'),
@@ -5856,7 +5856,7 @@ function loadAllClassAnalytics(){
           if(total>=75)distinctions++;
           if(total<40)failed=true;
         });
-        if(count){averages.push(sum/count);if(failed)withFails++;}
+        if(count&&classSubjects.length){averages.push(sum/classSubjects.length);if(failed)withFails++;}
       });
       rows[classKey]={students:students.length,scored:averages.length,
         avg:averages.length?Math.round(averages.reduce(function(a,b){return a+b;},0)/averages.length*10)/10:null,
@@ -5865,7 +5865,7 @@ function loadAllClassAnalytics(){
     }).catch(function(){rows[classKey]={error:true};}).then(worker);
   }
   tbody.innerHTML='<tr><td colspan="6" style="text-align:center;padding:18px;color:var(--gray)">Loading class scores…</td></tr>';
-  var loadPromise=Promise.all([worker(),worker()]).then(function(){
+  var loadPromise=Promise.all([worker(),worker(),worker()]).then(function(){
     if((ALL_CLASS_ANALYTICS_VERSIONS[key]||0)!==version){
       if(ALL_CLASS_ANALYTICS_PROMISES[key]===loadPromise)delete ALL_CLASS_ANALYTICS_PROMISES[key];
       if(activePageId()==='analytics')loadAllClassAnalytics();
@@ -5930,14 +5930,14 @@ function renderAnalytics(){
   document.getElementById('an-dist').textContent=distinctions;
   document.getElementById('an-fail').textContent=withFails;
 
-  // Student performance table ranked by average
+  // Student performance table ranked by total marks in every class.
   var pubSubjCount=subjs.filter(function(s2,i){
     var sIdx=Number(s2.index!==undefined?s2.index:i);
     return isPublished(CLS,sIdx);
   }).length;
   var maxTotal=pubSubjCount*100;
   var ranked=summaries.filter(function(s){return s.avg!=='';})
-    .sort(function(a,b){return b.avg-a.avg;});
+    .sort(function(a,b){return b.grand-a.grand;});
   var unscored=summaries.filter(function(s){return s.avg==='';});
   var allRanked=ranked.concat(unscored);
   var rank=1;
@@ -5996,9 +5996,9 @@ function renderAnalytics(){
   });
   destroyChart('subj');
   CHARTS.subj=new Chart(document.getElementById('ch-subj'),{type:'bar',data:{labels:subjs.map(function(s){var n=s.name||String(s);return n.length>10?n.slice(0,10)+'..':n;}),datasets:[{label:'Avg',data:subjAvgs,backgroundColor:subjAvgs.map(function(v){return v>=70?'#10b981':v>=50?'#f59e0b':'#ef4444';}),borderRadius:6}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,max:100}}}});
-  var ranked=withData.slice().sort(function(a,b){return b.avg-a.avg;});
+  var ranked=withData.slice().sort(function(a,b){return b.grand-a.grand;});
   destroyChart('rank');
-  CHARTS.rank=new Chart(document.getElementById('ch-rank'),{type:'bar',data:{labels:ranked.map(function(s){return s.name.split(' ')[0];}),datasets:[{label:'Average',data:ranked.map(function(s){return s.avg;}),backgroundColor:ranked.map(function(s){return s.avg>=70?'#10b981':s.avg>=50?'#f59e0b':'#ef4444';}),borderRadius:4}]},options:{responsive:true,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,max:100}}}});
+  CHARTS.rank=new Chart(document.getElementById('ch-rank'),{type:'bar',data:{labels:ranked.map(function(s){return s.name.split(' ')[0];}),datasets:[{label:'Total marks',data:ranked.map(function(s){return s.grand;}),backgroundColor:ranked.map(function(s){return s.avg>=70?'#10b981':s.avg>=50?'#f59e0b':'#ef4444';}),borderRadius:4}]},options:{responsive:true,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{beginAtZero:true}}}});
   // Subject Champions
   var champTbody=document.getElementById('champions-tbody');
   if(champTbody){
