@@ -3562,7 +3562,19 @@ function navTo(id,el){
   }
   if(id==='analytics'){
     if(!DB_STUDENTS[CLS]||!DB_STUDENTS[CLS].length){
-      showToast('No data. Select a class and term first.','error');return;
+      showLoad('Loading class statistics...');
+      loadClass(CLS).then(function(){
+        hideLoad();
+        if(!DB_STUDENTS[CLS]||!DB_STUDENTS[CLS].length){
+          showToast('No students found for this class.','error');
+          return;
+        }
+        renderAnalytics();
+      }).catch(function(){
+        hideLoad();
+        showToast('The class statistics could not be loaded.','error');
+      });
+      return;
     }
     renderAnalytics();
   }
