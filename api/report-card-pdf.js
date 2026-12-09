@@ -363,11 +363,11 @@ function drawReportCard(doc, data, images) {
 
   if (sections.showBio !== false) {
     const h = 45;
-    doc.rect(margin, y, 88, h).fill(NAVY);
-    doc.font('Helvetica-Bold').fontSize(6).fillColor(WHITE).text('REG. NO:', margin + 7, y + 6);
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(WHITE).text(asText(student.admno, '--'), margin + 7, y + 15, { width: 74, lineBreak: false });
-    doc.font('Helvetica-Bold').fontSize(6).fillColor(WHITE).text('SESSION:', margin + 7, y + 29);
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(WHITE).text(data.session, margin + 7, y + 37, { width: 74, lineBreak: false });
+    doc.rect(margin, y, 88, h).fillAndStroke(MINT, BORDER);
+    doc.font('Helvetica-Bold').fontSize(6).fillColor(DARK).text('REG. NO:', margin + 7, y + 6);
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(NAVY).text(asText(student.admno, '--'), margin + 7, y + 15, { width: 74, lineBreak: false });
+    doc.font('Helvetica-Bold').fontSize(6).fillColor(DARK).text('SESSION:', margin + 7, y + 29);
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(NAVY).text(data.session, margin + 7, y + 37, { width: 74, lineBreak: false });
     doc.rect(margin + 88, y, width - 88, h).fillAndStroke(MINT, BORDER);
     doc.font('Helvetica-Bold').fontSize(8).fillColor(NAVY).text(`NAME OF STUDENT: ${asText(student.name, '--').toUpperCase()}`, margin + 98, y + 7, { width: width - 108, lineBreak: false });
     doc.font('Helvetica').fontSize(7).fillColor(DARK).text(`GENDER: ${asText(student.gender, '--')}    CLASS: ${data.classLabel}    AGE: ${asText(student.age, '--')}`, margin + 98, y + 25, { width: width - 205, lineBreak: false });
