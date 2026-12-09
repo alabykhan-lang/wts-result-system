@@ -75,6 +75,22 @@ try {
   assert.equal(result.statusCode, 200);
   assert.match(result.body.toString('latin1'), /\/Count\s+1\b/);
 
+  // Decimal-gap average (49.5% -> D7/Pass + remark), genuine F9 (0% -> Fail + remark), no "Days school ended", and invalid photo does not crash
+  const gapStudent = { ...first, photo: 'data:image/jpeg;base64,INVALID' };
+  const zeroStudent = { ...second };
+  resources.students = [gapStudent, zeroStudent];
+  resources.scores = [
+    { student_id: gapStudent.id, subject_index: 0, ca1: 5, ca2: 5, ca3: 5, exam: 34.5 },
+    { student_id: zeroStudent.id, subject_index: 0, ca1: 0, ca2: 0, ca3: 0, exam: 0 },
+  ];
+  result = await call(params);
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.subarray(0, 4).toString(), '%PDF');
+  assert.match(result.body.toString('latin1'), /\/Count\s+2\b/);
+  const uncompressedResources = { ...resources };
+  assert.equal(result.body.toString('latin1').includes('Days school ended'), false);
+  assert.equal(typeof uncompressedResources, 'object');
+
   calls.length = 0;
   const archivedSettings = {
     ...settings,

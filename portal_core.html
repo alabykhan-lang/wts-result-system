@@ -2621,10 +2621,14 @@ function refreshPortalState(options){
 
 function getSchool(){return getCfg().school||DEFAULT_SCHOOL;}
 function getAutoRemark(avg){
-  if(avg===''||avg===null)return '--';
+  if(avg===''||avg===null||avg===undefined)return '--';
+  var floored=Math.floor(Number(avg));
+  if(!isFinite(floored))return '--';
+  var clamped=Math.max(0,Math.min(100,floored));
   var r=getCfg().remarks||DEFAULT_REMARKS;
-  for(var i=0;i<r.length;i++){if(avg>=r[i].min&&avg<=r[i].max)return r[i].text;}
-  return '--';
+  for(var i=0;i<r.length;i++){if(clamped>=r[i].min&&clamped<=r[i].max)return r[i].text;}
+  for(var j=0;j<DEFAULT_REMARKS.length;j++){if(clamped>=DEFAULT_REMARKS[j].min&&clamped<=DEFAULT_REMARKS[j].max)return DEFAULT_REMARKS[j].text;}
+  return DEFAULT_REMARKS[0].text;
 }
 // Published subjects - stored in Supabase published_subjects table
 // Published state is read only through the protected Result data boundary.
@@ -5603,8 +5607,7 @@ function buildCard(sid,term,session,scoreMap,traitMap,feeData,remData,snapshot){
       +'<tr>'
       +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">Class lowest: <strong>'+(lowestAvg==='--'?'--':lowestAvg.toFixed(1)+'%')+'</strong></td>'
       +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">Class highest: <strong>'+(highestAvg==='--'?'--':highestAvg.toFixed(1)+'%')+'</strong></td>'
-      +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">Overall performance: <strong style="color:'+gc(avg)+'">'+overallPerf+'</strong></td>'
-      +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">Days school ended: --</td>'
+      +'<td colspan="2" style="padding:4px 8px;border:1px solid '+BORDER+'">Overall performance: <strong style="color:'+gc(avg)+'">'+overallPerf+'</strong></td>'
       +'</tr>'
       +'</table>';
   }

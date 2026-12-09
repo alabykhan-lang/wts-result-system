@@ -124,20 +124,43 @@ function summaries(students, scores, subjects) {
 }
 function gradeOf(value, grades) {
   if (!hasValue(value)) return { g: '', r: '', c: '#999' };
-  const mark = Math.floor(Number(value));
-  const hit = grades.find((rule) => mark >= Number(rule.min) && mark <= Number(rule.max));
+  const floored = Math.floor(Number(value));
+  if (!Number.isFinite(floored)) return { g: '', r: '', c: '#999' };
+  const clamped = Math.max(0, Math.min(100, floored));
+  const hit = grades.find((rule) => clamped >= Number(rule.min) && clamped <= Number(rule.max));
   return hit || { g: 'F9', r: 'Fail', c: '#991b1b' };
 }
 function autoRemark(avg, remarks) {
   if (!hasValue(avg)) return '--';
-  const mark = Math.floor(Number(avg));
-  const matches = (rule) => mark >= Number(rule.min) && mark <= Number(rule.max) && String(rule.text || '').trim();
-  const hit = remarks.find(matches) || DEFAULT_REMARKS.find(matches);
-  return hit ? String(hit.text).trim() : '--';
+  const floored = Math.floor(Number(avg));
+  if (!Number.isFinite(floored)) return '--';
+  const clamped = Math.max(0, Math.min(100, floored));
+  const list = Array.isArray(remarks) && remarks.length ? remarks : DEFAULT_REMARKS;
+  const matches = (rule) => clamped >= Number(rule.min) && clamped <= Number(rule.max) && String(rule.text || '').trim();
+  const hit = list.find(matches) || DEFAULT_REMARKS.find(matches);
+  return hit ? String(hit.text).trim() : DEFAULT_REMARKS[0].text;
+}
+function formatResumptionDate(value) {
+  const raw = asText(value).trim();
+  if (!raw) return '';
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+    const parsed = new Date(raw);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    }
+  }
+  return raw;
 }
 function dataUriBuffer(value) {
-  const match = /^data:image\/(?:png|jpe?g);base64,([a-z0-9+/=]+)$/i.exec(String(value || ''));
+  const clean = String(value || '').replace(/\s+/g, '');
+  const match = /^data:image\/(?:png|jpe?g);base64,([a-z0-9+/=]+)$/i.exec(clean);
   return match ? Buffer.from(match[1], 'base64') : null;
+}
+function safeDrawImage(doc, image, x, y, options) {
+  if (!image) return;
+  try {
+    doc.image(image, x, y, options);
+  } catch (_) {}
 }
 function localLogo() {
   try {
@@ -206,6 +229,10 @@ function subjectsFor(classKey, catalogRows, scoreRows) {
 
 function drawCell(doc, x, y, width, height, label, value, options = {}) {
   doc.save().rect(x, y, width, height).fillAndStroke(options.background || WHITE, options.border || BORDER).restore();
+  if (options.centeredLabel) {
+    doc.font(options.labelFont || 'Helvetica-Bold').fontSize(options.labelSize || 7).fillColor(options.labelColor || WHITE).text(asText(label), x + 4, y + (height - (options.labelSize || 7)) / 2 - 1, { width: width - 8, align: 'center', lineBreak: false });
+    return;
+  }
   // A PDFKit height shorter than a font line silently omits the text.
   doc.font(options.labelFont || 'Helvetica').fontSize(options.labelSize || 6).fillColor(options.labelColor || '#475569').text(asText(label), x + 4, y + 2, { width: width - 8, lineBreak: false });
   doc.font(options.valueFont || 'Helvetica-Bold').fontSize(options.valueSize || 8).fillColor(options.valueColor || NAVY).text(asText(value), x + 4, y + height / 2, { width: width - 8, lineBreak: false, align: options.align || 'left' });
@@ -240,12 +267,12 @@ function drawReportCard(doc, data, images) {
   if (sections.showHeader !== false) {
     const h = 62;
     doc.rect(margin, y, width, h).fill(NAVY);
-    if (images.logo) doc.image(images.logo, margin + 8, y + 7, { fit: [50, 50], align: 'center', valign: 'center' });
+    safeDrawImage(doc, images.logo, margin + 8, y + 7, { fit: [50, 50], align: 'center', valign: 'center' });
     const tx = margin + (images.logo ? 68 : 12);
     doc.font('Helvetica-Bold').fontSize(13).fillColor(TEAL).text(asText(school.name, 'WAY TO SUCCESS STANDARD SCHOOLS').toUpperCase(), tx, y + 11, { width: width - 130, lineBreak: false });
     doc.font('Helvetica').fontSize(6.5).fillColor('#dbe7f5').text(asText(school.addr), tx, y + 29, { width: width - 130, lineBreak: false });
     doc.font('Helvetica').fontSize(6.5).fillColor('#dbe7f5').text(`Phone: ${asText(school.phone)} | Email: ${asText(school.email)}`, tx, y + 40, { width: width - 130, lineBreak: false });
-    if (sections.showPhoto !== false && images.photo) doc.image(images.photo, margin + width - 55, y + 5, { fit: [45, 52], align: 'center', valign: 'center' });
+    if (sections.showPhoto !== false) safeDrawImage(doc, images.photo, margin + width - 55, y + 5, { fit: [45, 52], align: 'center', valign: 'center' });
     y += h;
   }
 
@@ -256,7 +283,7 @@ function drawReportCard(doc, data, images) {
     doc.font('Helvetica-Bold').fontSize(8).fillColor(WHITE).text(asText(student.admno, '--'), margin + 7, y + 15, { width: 74, lineBreak: false });
     doc.font('Helvetica-Bold').fontSize(6).fillColor(WHITE).text('SESSION:', margin + 7, y + 29);
     doc.font('Helvetica-Bold').fontSize(8).fillColor(WHITE).text(data.session, margin + 7, y + 37, { width: 74, lineBreak: false });
-    doc.rect(margin + 88, y, width - 88, h).fill(MINT).stroke(BORDER);
+    doc.rect(margin + 88, y, width - 88, h).fillAndStroke(MINT, BORDER);
     doc.font('Helvetica-Bold').fontSize(8).fillColor(NAVY).text(`NAME OF STUDENT: ${asText(student.name, '--').toUpperCase()}`, margin + 98, y + 7, { width: width - 108, lineBreak: false });
     doc.font('Helvetica').fontSize(7).fillColor(DARK).text(`GENDER: ${asText(student.gender, '--')}    CLASS: ${data.classLabel}    AGE: ${asText(student.age, '--')}`, margin + 98, y + 25, { width: width - 205, lineBreak: false });
     doc.font('Helvetica-Bold').fontSize(7).fillColor(NAVY).text(`TERM: ${data.term}`, margin + width - 100, y + 25, { width: 88, align: 'right', lineBreak: false });
@@ -265,17 +292,24 @@ function drawReportCard(doc, data, images) {
 
   if (sections.showSummary !== false) {
     const h = 42;
-    const labels = [
-      ['No. of students', data.classStudents.length], [`${data.personWord} percentage`, hasValue(summary.avg) ? `${summary.avg.toFixed(1)}%` : '--'],
-      ['Class average', data.summaries.average === '--' ? '--' : `${Number(data.summaries.average).toFixed(1)}%`], ['Overall total', hasValue(summary.grand) ? summary.grand : '--'],
-      ['Class lowest', data.summaries.lowest === '--' ? '--' : `${Number(data.summaries.lowest).toFixed(1)}%`], ['Class highest', data.summaries.highest === '--' ? '--' : `${Number(data.summaries.highest).toFixed(1)}%`],
-      ['Overall performance', hasValue(summary.avg) ? gradeOf(summary.avg, data.grades).r : '--'], ['Days school ended', '--'],
+    const row1 = [
+      ['No. of students', data.classStudents.length],
+      [`${data.personWord} percentage`, hasValue(summary.avg) ? `${summary.avg.toFixed(1)}%` : '--'],
+      ['Class average', data.summaries.average === '--' ? '--' : `${Number(data.summaries.average).toFixed(1)}%`],
+      ['Overall total', hasValue(summary.grand) ? summary.grand : '--'],
     ];
-    labels.forEach((item, index) => drawCell(doc, margin + (index % 4) * (width / 4), y + Math.floor(index / 4) * 21, width / 4, 21, item[0], item[1], { valueColor: item[0] === 'Overall performance' ? gradeOf(summary.avg, data.grades).c : NAVY }));
+    const row2 = [
+      ['Class lowest', data.summaries.lowest === '--' ? '--' : `${Number(data.summaries.lowest).toFixed(1)}%`],
+      ['Class highest', data.summaries.highest === '--' ? '--' : `${Number(data.summaries.highest).toFixed(1)}%`],
+      ['Overall performance', hasValue(summary.avg) ? gradeOf(summary.avg, data.grades).r : '--'],
+    ];
+    row1.forEach((item, index) => drawCell(doc, margin + index * (width / 4), y, width / 4, 21, item[0], item[1]));
+    row2.forEach((item, index) => drawCell(doc, margin + index * (width / 3), y + 21, width / 3, 21, item[0], item[1], { valueColor: item[0] === 'Overall performance' ? gradeOf(summary.avg, data.grades).c : NAVY }));
     y += h;
   }
 
   if (sections.showSubjects !== false && data.subjects.length) {
+    const rowH = data.subjects.length > 18 ? 11.5 : 13;
     doc.rect(margin, y, width, 16).fill(TEAL);
     doc.font('Helvetica-Bold').fontSize(7.5).fillColor(WHITE).text('ACADEMIC SUBJECT RESULTS', margin, y + 5, { width, align: 'center', lineBreak: false });
     y += 16;
@@ -295,18 +329,18 @@ function drawReportCard(doc, data, images) {
       x = margin;
       columns.forEach((column, columnIndex) => {
         const w = width * column[1];
-        doc.rect(x, y, w, 13).fillAndStroke(index % 2 ? MINT : WHITE, BORDER);
-        doc.font(columnIndex === 0 ? 'Helvetica-Bold' : 'Helvetica').fontSize(5.9).fillColor(columnIndex === 4 || columnIndex === 7 ? grade.c : columnIndex === 0 ? NAVY : DARK).text(asText(values[columnIndex]), x + 2, y + 4, { width: w - 4, align: columnIndex ? 'center' : 'left', lineBreak: false });
+        doc.rect(x, y, w, rowH).fillAndStroke(index % 2 ? MINT : WHITE, BORDER);
+        doc.font(columnIndex === 0 ? 'Helvetica-Bold' : 'Helvetica').fontSize(5.9).fillColor(columnIndex === 4 || columnIndex === 7 ? grade.c : columnIndex === 0 ? NAVY : DARK).text(asText(values[columnIndex]), x + 2, y + (rowH - 6) / 2, { width: w - 4, align: columnIndex ? 'center' : 'left', lineBreak: false });
         x += w;
       });
-      y += 13;
+      y += rowH;
     });
   }
 
   if (sections.showAffective !== false || sections.showPsycho !== false) {
     doc.rect(margin, y, width, 16).fill(TEAL);
     doc.font('Helvetica-Bold').fontSize(7.5).fillColor(WHITE).text('PERSONAL DEVELOPMENT ASSESSMENT', margin, y + 5, { width, align: 'center', lineBreak: false });
-    y += 18;
+    y += 16;
     const tableWidth = sections.showAffective !== false && sections.showPsycho !== false ? (width - 8) / 2 : width;
     const traits = data.traits[student.id] || { affective: {}, psychomotor: {} };
     if (sections.showAffective !== false) drawTraitTable(doc, margin, y, tableWidth, 'AFFECTIVE TRAITS', AFFECTIVE, traits.affective, 88);
@@ -318,11 +352,11 @@ function drawReportCard(doc, data, images) {
     const fee = data.fees[student.id] || {};
     const balance = Number(fee.total || 0) + Number(fee.debt || 0) - Number(fee.paid || 0);
     const feeLabels = [['SCHOOL FEES STATUS', ''], ['Amount Paid', fee.paid ? `N${Number(fee.paid).toLocaleString()}` : '--'], ['Previous Debt', fee.debt ? `N${Number(fee.debt).toLocaleString()}` : '--'], ['Outstanding Balance', fee.total ? `N${balance.toLocaleString()}` : '--']];
-    feeLabels.forEach((item, index) => drawCell(doc, margin + index * (width / 4), y, width / 4, 32, item[0], item[1], { background: index === 0 ? NAVY : MINT, labelColor: index === 0 ? WHITE : '#475569', valueColor: index === 0 ? WHITE : (index === 3 && balance > 0 ? '#c0392b' : NAVY), align: 'center' }));
+    feeLabels.forEach((item, index) => drawCell(doc, margin + index * (width / 4), y, width / 4, 32, item[0], item[1], { centeredLabel: index === 0, background: index === 0 ? NAVY : MINT, labelColor: index === 0 ? WHITE : '#475569', valueColor: index === 0 ? WHITE : (index === 3 && balance > 0 ? '#c0392b' : NAVY), align: 'center' }));
     y += 32;
   }
   if (sections.showNextTerm !== false && data.resume) {
-    drawCell(doc, margin, y, width, 25, 'NEXT TERM BEGINS', data.resume, { background: MINT, valueColor: TEAL, align: 'center' });
+    drawCell(doc, margin, y, width, 25, 'NEXT TERM BEGINS', data.resume, { background: MINT, valueColor: '#0f766e', align: 'center' });
     y += 25;
   }
   if (sections.showAttendance !== false) {
@@ -333,11 +367,11 @@ function drawReportCard(doc, data, images) {
   }
   const remark = autoRemark(summary.avg, data.remarksConfig);
   doc.font('Helvetica-Bold').fontSize(7).fillColor(NAVY).text('GENERAL REMARK', margin, y + 8, { width: 85, lineBreak: false });
-  doc.moveTo(margin + 88, y + 23).lineTo(margin + width, y + 23).stroke('#aaaaaa');
-  doc.font('Helvetica-Bold').fontSize(7).fillColor(TEAL).text(remark, margin + 88, y + 8, { width: width - 88, lineBreak: false });
-  y += 30;
+  doc.moveTo(margin + 88, y + 20).lineTo(margin + width, y + 20).stroke('#aaaaaa');
+  doc.font('Helvetica-Bold').fontSize(7).fillColor('#0f766e').text(remark, margin + 88, y + 8, { width: width - 88, lineBreak: false, ellipsis: true });
+  y += 28;
   if (sections.showSignature !== false) {
-    if (images.signature) doc.image(images.signature, margin + 8, y, { fit: [135, 30], align: 'center', valign: 'center' });
+    if (images.signature) safeDrawImage(doc, images.signature, margin + 8, y, { fit: [135, 30], align: 'center', valign: 'center' });
     else doc.moveTo(margin + 8, y + 27).lineTo(margin + 145, y + 27).stroke('#999999');
     if (signature.name && !images.signature) doc.font('Helvetica-Oblique').fontSize(9).fillColor(NAVY).text(String(signature.name), margin + 8, y + 8, { width: 137, align: 'center', lineBreak: false });
     doc.font('Helvetica-Bold').fontSize(6.5).fillColor(NAVY).text(asText(signature.title, 'Proprietor').toUpperCase(), margin + 8, y + 30, { width: 137, align: 'center', lineBreak: false });
@@ -425,7 +459,8 @@ module.exports = async function reportCardPdf(req, res) {
     const sections = { showHeader: true, showPhoto: true, showBio: true, showSummary: true, showSubjects: true, showAffective: true, showPsycho: true, showFees: true, showNextTerm: true, showAttendance: true, showSignature: true, ...(config.sections || {}) };
     const grades = Array.isArray(config.gradeScale) && config.gradeScale.length ? DEFAULT_GRADES.map((base, index) => ({ ...base, ...(config.gradeScale[index] || {}) })) : DEFAULT_GRADES;
     const remarksConfig = Array.isArray(config.remarks) && config.remarks.length ? config.remarks : DEFAULT_REMARKS;
-    const scoreSubjects = subjectList;
+    const recordedSubjects = subjectList.filter((subject) => classStudents.some((student) => scoreTotal((scoreData[student.id] || {})[subject.index]) !== ''));
+    const scoreSubjects = recordedSubjects.length ? recordedSubjects : subjectList;
     const subjectStats = {};
     scoreSubjects.forEach((subject) => {
       const totals = classStudents.map((student) => scoreTotal((scoreData[student.id] || {})[subject.index])).filter((total) => total !== '');
@@ -445,7 +480,7 @@ module.exports = async function reportCardPdf(req, res) {
     }
     const data = {
       title: documentTitle(classKey, term), classLabel: CLASS_LABELS[classKey] || classKey, personWord: /^ss|^jss/i.test(classKey) ? 'Student' : 'Pupil',
-      session: academicSession, term, school, sections, grades, remarksConfig, signature: config.signature || {}, resume: config.sessionCfg && config.sessionCfg.showResumption !== false ? (config.sessionCfg.resumption || '') : '',
+      session: academicSession, term, school, sections, grades, remarksConfig, signature: config.signature || {}, resume: config.sessionCfg && config.sessionCfg.showResumption !== false ? formatResumptionDate(config.sessionCfg.resumption || '') : '',
       students: classStudents, classStudents, subjects: scoreSubjects, scores: scoreData, summaries: summaryData, subjectStats, traits: traitByStudent, fees: feeData, remarks: remarkData,
       logo: localLogo(),
     };
