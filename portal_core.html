@@ -208,6 +208,11 @@ nav{flex:1;overflow-y:auto;padding:8px 0}
 .data-table tr:hover td{background:#fafafa}
 .data-table tr[data-clickable]{cursor:pointer}
 .data-table tr[data-clickable]:hover td{background:#f0fdf4}
+.analytics-table-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+#an-all-class-table{min-width:620px}
+#an-student-table{min-width:900px}
+#an-subject-table{min-width:760px}
+.analytics-awards-table{min-width:640px}
 
 /* ── BADGES ── */
 .badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:20px;
@@ -1158,7 +1163,7 @@ html.pintro-lock{overflow:hidden}
     <!-- Saved-score overview for this class, session and term only -->
     <div class="tbl-wrap" style="margin-bottom:20px">
       <div class="tbl-head"><h3>Class Score Overview</h3><small id="an-all-class-status" style="color:var(--gray)">Loading saved scores…</small></div>
-      <div style="overflow-x:auto">
+      <div class="analytics-table-scroll">
         <table class="data-table" id="an-all-class-table">
           <thead><tr><th>Class</th><th>Learners</th><th>Class Avg</th><th>Pass Rate</th><th>Distinctions</th><th>With Failures</th></tr></thead>
           <tbody id="an-all-class-tbody"><tr><td colspan="6" style="text-align:center;padding:18px;color:var(--gray)">Loading class scores…</td></tr></tbody>
@@ -1171,30 +1176,34 @@ html.pintro-lock{overflow:hidden}
         <h3 id="an-perf-title">Student Performance Overview</h3>
         <div style="font-size:.75rem;color:var(--gray)" id="an-class-term"></div>
       </div>
-      <table class="data-table" id="an-student-table">
-        <thead>
-          <tr>
-            <th style="width:40px">Rank</th>
-            <th id="an-perf-head">Student</th>
-            <th>Total Score</th>
-            <th>Average</th>
-            <th>Percentage</th>
-            <th>Grade</th>
-            <th>Passed</th>
-            <th style="min-width:140px">Performance</th>
-            <th>Remark</th>
-          </tr>
-        </thead>
-        <tbody id="an-student-tbody"></tbody>
-      </table>
+      <div class="analytics-table-scroll">
+        <table class="data-table" id="an-student-table">
+          <thead>
+            <tr>
+              <th style="width:40px">Rank</th>
+              <th id="an-perf-head">Student</th>
+              <th>Total Score</th>
+              <th>Average</th>
+              <th>Percentage</th>
+              <th>Grade</th>
+              <th>Passed</th>
+              <th style="min-width:140px">Performance</th>
+              <th>Remark</th>
+            </tr>
+          </thead>
+          <tbody id="an-student-tbody"></tbody>
+        </table>
+      </div>
     </div>
     <!-- Subject performance -->
     <div class="tbl-wrap" style="margin-bottom:20px">
       <div class="tbl-head"><h3>Subject Performance</h3></div>
-      <table class="data-table">
-        <thead><tr><th>Subject</th><th>Published</th><th>Class Avg</th><th>Highest</th><th>Lowest</th><th>Pass Rate</th><th style="min-width:120px">Bar</th></tr></thead>
-        <tbody id="perf-tbody"></tbody>
-      </table>
+      <div class="analytics-table-scroll">
+        <table class="data-table" id="an-subject-table">
+          <thead><tr><th>Subject</th><th>Published</th><th>Class Avg</th><th>Highest</th><th>Lowest</th><th>Pass Rate</th><th style="min-width:120px">Bar</th></tr></thead>
+          <tbody id="perf-tbody"></tbody>
+        </table>
+      </div>
     </div>
 
     <!-- Subject Champions -->
@@ -1203,8 +1212,8 @@ html.pintro-lock{overflow:hidden}
         <h3 style="font-size:.95rem;font-weight:700;color:var(--g1)">&#127942; Subject Champions</h3>
         <button class="btn btn-outline btn-sm no-print" onclick="printSubjectAwards()">&#128424; Print Awards</button>
       </div>
-      <div style="overflow-x:auto">
-        <table style="width:100%;border-collapse:collapse;font-size:.82rem">
+      <div class="analytics-table-scroll">
+        <table class="analytics-awards-table" style="width:100%;border-collapse:collapse;font-size:.82rem">
           <thead><tr style="background:var(--g1);color:#fff">
             <th style="padding:9px 14px;text-align:left">#</th>
             <th style="padding:9px 14px;text-align:left">Subject</th>
@@ -5804,22 +5813,19 @@ function renderAllClassAnalytics(key){
   var status=document.getElementById('an-all-class-status');
   if(!tbody)return;
   var rows=ALL_CLASS_ANALYTICS_CACHE[key]||{};
-  var unavailable=0,loaded=0;
-  tbody.innerHTML=ALL_CLASSES.map(function(classKey){
-    var item=rows[classKey],label=DEPTS[classKey]?DEPTS[classKey].label:classKey;
-    if(!item){unavailable++;return '<tr><td>'+escapeHtml(label)+'</td><td colspan="5" style="color:#aaa">Could not load</td></tr>';}
-    loaded++;
-    if(item.error){unavailable++;return '<tr><td>'+escapeHtml(label)+'</td><td colspan="5" style="color:#aaa">Not available for this account</td></tr>';}
-    return '<tr'+(classKey===CLS?' style="background:#f0fdf4;font-weight:700"':'')+'>'
-      +'<td>'+escapeHtml(label)+'</td>'
-      +'<td>'+item.scored+'/'+item.students+'</td>'
-      +'<td>'+(item.avg===null?'--':item.avg)+'</td>'
-      +'<td>'+(item.passRate===null?'--':item.passRate+'%')+'</td>'
-      +'<td>'+item.distinctions+'</td>'
-      +'<td>'+item.withFails+'</td>'
-      +'</tr>';
-  }).join('');
-  if(status)status.textContent=(DEPTS[CLS]?DEPTS[CLS].label:CLS)+' · '+getActiveSession()+' · '+TERM+(unavailable?' · Could not load saved scores.':'');
+  var classKey=CLS,item=rows[classKey],label=DEPTS[classKey]?DEPTS[classKey].label:classKey;
+  var unavailable=!item||item.error;
+  if(!item)tbody.innerHTML='<tr><td>'+escapeHtml(label)+'</td><td colspan="5" style="color:#aaa">Could not load</td></tr>';
+  else if(item.error)tbody.innerHTML='<tr><td>'+escapeHtml(label)+'</td><td colspan="5" style="color:#aaa">Not available for this account</td></tr>';
+  else tbody.innerHTML='<tr style="background:#f0fdf4;font-weight:700">'
+    +'<td>'+escapeHtml(label)+'</td>'
+    +'<td>'+item.scored+'/'+item.students+'</td>'
+    +'<td>'+(item.avg===null?'--':item.avg)+'</td>'
+    +'<td>'+(item.passRate===null?'--':item.passRate+'%')+'</td>'
+    +'<td>'+item.distinctions+'</td>'
+    +'<td>'+item.withFails+'</td>'
+    +'</tr>';
+  if(status)status.textContent=(DEPTS[classKey]?DEPTS[classKey].label:classKey)+' · '+getActiveSession()+' · '+TERM+(unavailable?' · Could not load saved scores.':'');
 }
 function loadAllClassAnalytics(){
   var key=allClassAnalyticsKey();
@@ -5828,44 +5834,37 @@ function loadAllClassAnalytics(){
   if(ALL_CLASS_ANALYTICS_CACHE[key]&&Date.now()-(ALL_CLASS_ANALYTICS_CACHE_AT[key]||0)<15000){renderAllClassAnalytics(key);return;}
   if(ALL_CLASS_ANALYTICS_PROMISES[key])return;
   var version=ALL_CLASS_ANALYTICS_VERSIONS[key]||0;
-  var rows={};
-  var nextIndex=0;
-  function worker(){
-    var classIndex=nextIndex++;
-    if(classIndex>=ALL_CLASSES.length)return Promise.resolve();
-    var classKey=ALL_CLASSES[classIndex];
-    var classQuery='class_key=eq.'+encodeURIComponent(dbClassKey(classKey))+'&academic_session=eq.'+encodeURIComponent(getActiveSession());
-    return Promise.all([
-      dbGet('students?'+classQuery+'&order=created_at.asc'),
-      dbGet('scores?'+classQuery+'&term=eq.'+encodeURIComponent(TERM))
-    ]).then(function(result){
-      var students=Array.isArray(result[0])?result[0]:[];
-      var byStudent={};
-      (Array.isArray(result[1])?result[1]:[]).forEach(function(score){
-        if(!byStudent[score.student_id])byStudent[score.student_id]={};
-        byStudent[score.student_id][Number(score.subject_index)]={ca1:scoreCellValue(score.ca1),ca2:scoreCellValue(score.ca2),ca3:scoreCellValue(score.ca3),exam:scoreCellValue(score.exam)};
-      });
-      var classSubjects=classSubjectList(classKey),averages=[],distinctions=0,withFails=0;
-      students.forEach(function(student){
-        var sum=0,count=0,failed=false,scoreMap=byStudent[student.id]||{};
-        classSubjects.forEach(function(subject,index){
-          var subjectIndex=Number(subject.index!==undefined?subject.index:index);
-          var total=computeTotal(scoreMap[subjectIndex]);
-          if(total==='')return;
-          sum+=total;count++;
-          if(total>=75)distinctions++;
-          if(total<40)failed=true;
-        });
-        if(count&&classSubjects.length){averages.push(sum/classSubjects.length);if(failed)withFails++;}
-      });
-      rows[classKey]={students:students.length,scored:averages.length,
-        avg:averages.length?Math.round(averages.reduce(function(a,b){return a+b;},0)/averages.length*10)/10:null,
-        passRate:averages.length?Math.round(averages.filter(function(value){return value>=40;}).length/averages.length*100):null,
-        distinctions:distinctions,withFails:withFails};
-    }).catch(function(){rows[classKey]={error:true};}).then(worker);
-  }
+  var classKey=CLS,rows={};
+  var classQuery='class_key=eq.'+encodeURIComponent(dbClassKey(classKey))+'&academic_session=eq.'+encodeURIComponent(getActiveSession());
   tbody.innerHTML='<tr><td colspan="6" style="text-align:center;padding:18px;color:var(--gray)">Loading class scores…</td></tr>';
-  var loadPromise=Promise.all([worker(),worker(),worker()]).then(function(){
+  var loadPromise=Promise.all([
+    dbGet('students?'+classQuery+'&order=created_at.asc'),
+    dbGet('scores?'+classQuery+'&term=eq.'+encodeURIComponent(TERM))
+  ]).then(function(result){
+    var students=Array.isArray(result[0])?result[0]:[];
+    var byStudent={};
+    (Array.isArray(result[1])?result[1]:[]).forEach(function(score){
+      if(!byStudent[score.student_id])byStudent[score.student_id]={};
+      byStudent[score.student_id][Number(score.subject_index)]={ca1:scoreCellValue(score.ca1),ca2:scoreCellValue(score.ca2),ca3:scoreCellValue(score.ca3),exam:scoreCellValue(score.exam)};
+    });
+    var classSubjects=classSubjectList(classKey),averages=[],distinctions=0,withFails=0;
+    students.forEach(function(student){
+      var sum=0,count=0,failed=false,scoreMap=byStudent[student.id]||{};
+      classSubjects.forEach(function(subject,index){
+        var subjectIndex=Number(subject.index!==undefined?subject.index:index);
+        var total=computeTotal(scoreMap[subjectIndex]);
+        if(total==='')return;
+        sum+=total;count++;
+        if(total>=75)distinctions++;
+        if(total<40)failed=true;
+      });
+      if(count&&classSubjects.length){averages.push(sum/classSubjects.length);if(failed)withFails++;}
+    });
+    rows[classKey]={students:students.length,scored:averages.length,
+      avg:averages.length?Math.round(averages.reduce(function(a,b){return a+b;},0)/averages.length*10)/10:null,
+      passRate:averages.length?Math.round(averages.filter(function(value){return value>=40;}).length/averages.length*100):null,
+      distinctions:distinctions,withFails:withFails};
+  }).catch(function(){rows[classKey]={error:true};}).then(function(){
     if((ALL_CLASS_ANALYTICS_VERSIONS[key]||0)!==version){
       if(ALL_CLASS_ANALYTICS_PROMISES[key]===loadPromise)delete ALL_CLASS_ANALYTICS_PROMISES[key];
       if(activePageId()==='analytics')loadAllClassAnalytics();
