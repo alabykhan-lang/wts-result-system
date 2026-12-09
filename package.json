@@ -1,7 +1,10 @@
 {
   "name": "wts-result-system",
   "private": true,
+  "scripts": {
+    "test:report-card-pdf": "node --test tests/report-card-pdf.test.mjs"
+  },
   "dependencies": {
-    "pdfkit": "^0.21.0"
+    "pdfkit": "0.13.0"
   }
 }

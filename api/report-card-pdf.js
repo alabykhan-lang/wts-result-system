@@ -185,6 +185,11 @@ function subjectsFor(classKey, catalogRows, scoreRows) {
   (catalogRows || []).forEach((row) => {
     if (row && row.subject_index !== undefined && row.subject_name) names[Number(row.subject_index)] = String(row.subject_name);
   });
+  (scoreRows || []).forEach((row) => {
+    if (row && row.subject_index !== undefined && row.subject_name && !names[Number(row.subject_index)]) {
+      names[Number(row.subject_index)] = String(row.subject_name);
+    }
+  });
   (DEFAULT_SUBJECTS[classKey] || []).forEach((name, index) => { if (!names[index]) names[index] = name; });
   const indexes = new Set((scoreRows || []).map((row) => Number(row.subject_index)).filter((index) => Number.isFinite(index)));
   return [...indexes].sort((a, b) => a - b).map((index) => ({ index, name: names[index] || `Subject ${index + 1}` }));

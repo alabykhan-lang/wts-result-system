@@ -2244,28 +2244,14 @@ function filterCardByClass(key){
     syncContextDisplay();
     var tbSub=document.getElementById('tb-sub');
     if(tbSub)tbSub.textContent=(DEPTS[key]?DEPTS[key].label:key)+' - Result Cards · '+TERM+' · '+selectedSession;
-    var students=rosterOf(key);
-    var cardNoun=personWord(key,false);
-    if(students.length){
-      sel.innerHTML='<option value="">-- Select '+cardNoun+' --</option>'+
+    var loadedContext=classDataContextKey(key,selectedSession,TERM,CONTEXT_READ_ONLY);
+    var classLoad=LOADED_CLASS_DATA_CONTEXT===loadedContext?Promise.resolve(true):loadClass(key,null,true);
+    return classLoad.then(function(loaded){
+      if(!loaded)throw {code:'RESULT_CLASS_DATA_UNAVAILABLE'};
+      var students=rosterOf(key);
+      var cardNoun=personWord(key,false);
+      sel.innerHTML='<option value="">-- Select '+cardNoun+' --</option>'+ 
         students.map(function(s){return'<option value="'+s.id+'">'+s.name+'</option>';}).join('');
-      hideLoad();
-      return;
-    }
-    var ck=dbClassKey(key,selectedSession);
-    return Promise.all([
-      dbGet('students?class_key=eq.'+encodeURIComponent(ck)+'&order=created_at.asc'),
-      dbGet('scores?class_key=eq.'+encodeURIComponent(ck)+'&term=eq.'+encodeURIComponent(TERM)),
-      dbGet('published_subjects?class_key=eq.'+encodeURIComponent(ck)+'&term=eq.'+encodeURIComponent(TERM))
-    ]).then(function(res){
-      DB_STUDENTS[key]=res[0]||[];
-      (res[1]||[]).forEach(function(s){
-        if(!DB_SCORES[s.student_id])DB_SCORES[s.student_id]={};
-        DB_SCORES[s.student_id][s.subject_index]={ca1:scoreCellValue(s.ca1),ca2:scoreCellValue(s.ca2),ca3:scoreCellValue(s.ca3),exam:scoreCellValue(s.exam)};
-      });
-      (res[2]||[]).forEach(function(r){PUB_CACHE[pubKey(key,r.term,r.subject_index)]=true;});
-      sel.innerHTML='<option value="">-- Select '+cardNoun+' --</option>'+
-        (res[0]||[]).slice().sort(byName).map(function(s){return'<option value="'+s.id+'">'+s.name+'</option>';}).join('');
     });
   }).catch(function(error){
     hideLoad();
@@ -2461,6 +2447,7 @@ function nextAcademicSession(session){
 }
 function clearSessionCaches(){
   DB_STUDENTS={};DB_SCORES={};DB_TRAITS={};DB_FEES={};DB_REMARKS={};
+  LOADED_CLASS_DATA_CONTEXT='';
   clearScoreDrafts();
   Object.keys(PUB_CACHE).forEach(function(k){delete PUB_CACHE[k];});
 }
@@ -3301,6 +3288,8 @@ var DB_SCORES={};    // studentId -> {idx -> {ca1,ca2,ca3,exam}}
 var DB_TRAITS={};    // studentId -> {affective:{},psychomotor:{}}
 var DB_FEES={};      // studentId -> {}
 var DB_REMARKS={};   // studentId -> {}
+var LOADED_CLASS_DATA_CONTEXT='';
+var CARD_RENDER_VERSION=0;
 var CHARTS={};
 var SCORE_DRAFTS={};          // key -> values entered but not confirmed by server
 var SCORE_SAVE_TIMERS={};     // key -> debounce timer
@@ -3346,47 +3335,51 @@ function showSaved(){
   if(el){el.classList.add('show');setTimeout(function(){el.classList.remove('show');},2000);}
 }
 
+function classDataContextKey(key,session,term,readOnly){
+  return [String(key||''),String(session||''),String(term||''),readOnly?'history':'current'].join('|');
+}
+
 function loadClass(key,cb,silent){
   if(!silent)showLoad('Loading '+DEPTS[key].label+'...');
   var ck=dbClassKey(key);
-  var promise=dbGet('students?class_key=eq.'+encodeURIComponent(ck)+'&order=created_at.asc')
-    .then(function(rows){
-      DB_STUDENTS[key]=Array.isArray(rows)?rows:[];
-      return Promise.all([
-        dbGet('scores?class_key=eq.'+encodeURIComponent(ck)+'&term=eq.'+encodeURIComponent(TERM)),
-        dbGet('traits?class_key=eq.'+encodeURIComponent(ck)+'&term=eq.'+encodeURIComponent(TERM)),
-        dbGet('fees?class_key=eq.'+encodeURIComponent(ck)+'&term=eq.'+encodeURIComponent(TERM)),
-        dbGet('remarks?class_key=eq.'+encodeURIComponent(ck)+'&term=eq.'+encodeURIComponent(TERM)),
-        dbGet('published_subjects?class_key=eq.'+encodeURIComponent(ck)+'&term=eq.'+encodeURIComponent(TERM))
-      ]);
-    })
-    .then(function(res){
+  var loadContext=classDataContextKey(key,getActiveSession(),TERM,CONTEXT_READ_ONLY);
+  var query='class_key=eq.'+encodeURIComponent(ck)+'&term=eq.'+encodeURIComponent(TERM)+'&academic_session=eq.'+encodeURIComponent(getActiveSession());
+  var promise=Promise.all([
+      dbGet('students?class_key=eq.'+encodeURIComponent(ck)+'&academic_session=eq.'+encodeURIComponent(getActiveSession())+'&order=created_at.asc'),
+      dbGet('scores?'+query),
+      dbGet('traits?'+query),
+      dbGet('fees?'+query),
+      dbGet('remarks?'+query),
+      dbGet('published_subjects?'+query)
+    ]).then(function(res){
+      DB_STUDENTS[key]=Array.isArray(res[0])?res[0]:[];
       (DB_STUDENTS[key]||[]).forEach(function(student){
         delete DB_SCORES[student.id];
         delete DB_TRAITS[student.id];
         delete DB_FEES[student.id];
         delete DB_REMARKS[student.id];
       });
-      (Array.isArray(res[0])?res[0]:[]).forEach(function(score){
+      (Array.isArray(res[1])?res[1]:[]).forEach(function(score){
         if(!DB_SCORES[score.student_id])DB_SCORES[score.student_id]={};
         DB_SCORES[score.student_id][score.subject_index]={
           ca1:scoreCellValue(score.ca1),ca2:scoreCellValue(score.ca2),ca3:scoreCellValue(score.ca3),exam:scoreCellValue(score.exam)
         };
       });
-      (Array.isArray(res[1])?res[1]:[]).forEach(function(trait){
+      (Array.isArray(res[2])?res[2]:[]).forEach(function(trait){
         if(!DB_TRAITS[trait.student_id])DB_TRAITS[trait.student_id]={affective:{},psychomotor:{}};
         var type=trait.trait_type==='affective'?'affective':'psychomotor';
         DB_TRAITS[trait.student_id][type][trait.trait_name]=trait.rating;
       });
-      (Array.isArray(res[2])?res[2]:[]).forEach(function(fee){DB_FEES[fee.student_id]=fee;});
-      (Array.isArray(res[3])?res[3]:[]).forEach(function(remark){DB_REMARKS[remark.student_id]=remark;});
+      (Array.isArray(res[3])?res[3]:[]).forEach(function(fee){DB_FEES[fee.student_id]=fee;});
+      (Array.isArray(res[4])?res[4]:[]).forEach(function(remark){DB_REMARKS[remark.student_id]=remark;});
       Object.keys(PUB_CACHE).forEach(function(cacheKey){
         if(cacheKey.indexOf(key+'|'+TERM+'|')===0)delete PUB_CACHE[cacheKey];
       });
-      (Array.isArray(res[4])?res[4]:[]).forEach(function(row){
+      (Array.isArray(res[5])?res[5]:[]).forEach(function(row){
         PUB_CACHE[pubKey(key,row.term,row.subject_index)]=true;
       });
       invalidateAllClassAnalytics();
+      LOADED_CLASS_DATA_CONTEXT=loadContext;
       if(!silent)hideLoad();
       if(cb)cb();
       return true;
@@ -3398,6 +3391,7 @@ function loadClass(key,cb,silent){
       }
       console.error('Class refresh failed:',error);
       DB_STUDENTS[key]=DB_STUDENTS[key]||[];
+      if(LOADED_CLASS_DATA_CONTEXT===loadContext)LOADED_CLASS_DATA_CONTEXT='';
       if(cb)cb();
       return false;
     });
@@ -4610,10 +4604,18 @@ function openProfile(sid){
   var students=DB_STUDENTS[CLS]||[];
   var s=students.find(function(x){return x.id===sid;});
   if(!s)return;
+  var profileClass=CLS;
   currentProfileSid=sid;
   // Always reload fresh from DB to get latest traits/fees/remarks from other devices
   showLoad('Loading profile...');
-  loadStudentData(sid,function(){hideLoad();renderProfile(s);});
+  var portfolios=dbGet('students?class_key=eq.'+encodeURIComponent(dbClassKey(profileClass))+'&student_id=eq.'+encodeURIComponent(sid)).catch(function(){return[];});
+  loadStudentData(sid,function(){
+    portfolios.then(function(rows){
+      if(currentProfileSid!==sid||CLS!==profileClass)return;
+      if(rows&&rows[0])s.portfolios=rows[0].portfolios||[];
+      hideLoad();renderProfile(s);
+    });
+  });
 }
 
 function renderProfile(s){
@@ -5359,9 +5361,20 @@ function populateCardSel(){
   var sel=document.getElementById('rc-stu');
   var cur=sel.value;
   var students=rosterOf(CLS);
-  sel.innerHTML='<option value="">Select '+personWord(CLS,false).toLowerCase()+'</option>'+
+  sel.innerHTML='<option value="">Select '+personWord(CLS,false).toLowerCase()+'</option>'+ 
     students.map(function(s){return'<option value="'+s.id+'">'+s.name+'</option>';}).join('');
   if(cur){var opt=sel.querySelector('option[value="'+cur+'"]');if(opt)sel.value=cur;}
+}
+
+function cachedReportClassData(classKey){
+  var students=DB_STUDENTS[classKey]||[];
+  var rows=[];
+  students.forEach(function(student){
+    Object.keys(DB_SCORES[student.id]||{}).forEach(function(index){
+      rows.push(Object.assign({student_id:student.id,subject_index:Number(index)},DB_SCORES[student.id][index]));
+    });
+  });
+  return {students:students,rows:rows,snapshot:reportClassSnapshot(students,rows)};
 }
 
 function renderCardHome(){
@@ -5396,35 +5409,37 @@ function renderCard(){
   var sel=document.getElementById('rc-stu');
   var sid=sel.value;
   var wrap=document.getElementById('rc-wrap');
+  var renderVersion=++CARD_RENDER_VERSION;
   if(!sid){
+    hideLoad();
     wrap.innerHTML='<div class="empty"><h3>Select a '+personWord(CLS,false)+'</h3><p>Choose a '+personWord(CLS,false).toLowerCase()+' to generate their result card</p></div>';
     return Promise.resolve(false);
   }
+  var classKey=CLS;
   var cardTerm=TERM;
   var session=getActiveSession();
+  var dataContext=classDataContextKey(classKey,session,cardTerm,CONTEXT_READ_ONLY);
   var rct=document.getElementById('rc-term');if(rct)rct.value=cardTerm;
   var rcs=document.getElementById('rc-session');if(rcs)rcs.value=session;
   showLoad('Building card...');
   var request=readOnlyOrAction('report_cards.generate',{
-    class_key:dbClassKey(CLS,session),term:cardTerm,academic_session:session
-  }).then(function(){return Promise.all([
-    dbGet('scores?class_key=eq.'+encodeURIComponent(dbClassKey(CLS,session))+'&term=eq.'+encodeURIComponent(cardTerm)+'&academic_session=eq.'+encodeURIComponent(session)),
-    dbGet('traits?student_id=eq.'+sid+'&term=eq.'+encodeURIComponent(cardTerm)),
-    dbGet('fees?student_id=eq.'+sid+'&term=eq.'+encodeURIComponent(cardTerm)),
-    dbGet('remarks?student_id=eq.'+sid+'&term=eq.'+encodeURIComponent(cardTerm)),
-    dbGet('students?class_key=eq.'+encodeURIComponent(dbClassKey(CLS,session)))
-  ]);}).then(function(res){
-    var scoreMap={};
-    (res[0]||[]).filter(function(s){return s.student_id===sid;}).forEach(function(s){scoreMap[s.subject_index]={ca1:scoreCellValue(s.ca1),ca2:scoreCellValue(s.ca2),ca3:scoreCellValue(s.ca3),exam:scoreCellValue(s.exam)};});
-    var traitMap={affective:{},psychomotor:{}};
-    (res[1]||[]).forEach(function(t){if(t.trait_type==='affective')traitMap.affective[t.trait_name]=t.rating;else traitMap.psychomotor[t.trait_name]=t.rating;});
-    var feeData=(res[2]||[])[0]||{};
-    var remData=(res[3]||[])[0]||{};
+    class_key:dbClassKey(classKey,session),term:cardTerm,academic_session:session
+  }).then(function(){
+    if(LOADED_CLASS_DATA_CONTEXT===dataContext)return true;
+    return loadClass(classKey,null,true).then(function(loaded){
+      if(!loaded)throw {code:'RESULT_CLASS_DATA_UNAVAILABLE'};
+      return true;
+    });
+  }).then(function(){
+    if(renderVersion!==CARD_RENDER_VERSION)return false;
+    if(CLS!==classKey||TERM!==cardTerm||getActiveSession()!==session||sel.value!==sid)return false;
+    var classData=cachedReportClassData(classKey);
+    if(!classData.students.some(function(student){return student.id===sid;}))throw {code:'RESULT_STUDENT_NOT_FOUND'};
     hideLoad();
-    var snapshot=reportClassSnapshot(res[4]||[],res[0]||[]);
-    wrap.innerHTML=buildCard(sid,cardTerm,session,scoreMap,traitMap,feeData,remData,snapshot);
+    wrap.innerHTML=buildCard(sid,cardTerm,session,DB_SCORES[sid]||{},DB_TRAITS[sid]||{},DB_FEES[sid]||{},DB_REMARKS[sid]||{},classData.snapshot);
     return true;
   }).catch(function(e){
+    if(renderVersion!==CARD_RENDER_VERSION)return false;
     hideLoad();
     showToast('Failed to load card data','error');
     console.error('renderCard error:',e);
@@ -5439,35 +5454,25 @@ function printAll(){
   if(!printWindow)return;
   var cardTerm=TERM;
   var session=getActiveSession();
+  var classKey=CLS;
+  var cardContext=classDataContextKey(classKey,session,cardTerm,CONTEXT_READ_ONLY);
   var rct=document.getElementById('rc-term');if(rct)rct.value=cardTerm;
   var rcs=document.getElementById('rc-session');if(rcs)rcs.value=session;
   var wrap=document.getElementById('rc-wrap');
   showLoad('Loading all cards for '+cardTerm+'...');
-  // Fetch all data for this class+term in bulk
   readOnlyOrAction('report_cards.generate',{
-    class_key:dbClassKey(CLS),term:cardTerm,academic_session:session
-  }).then(function(){return Promise.all([
-    dbGet('scores?class_key=eq.'+encodeURIComponent(dbClassKey(CLS))+'&term=eq.'+encodeURIComponent(cardTerm)),
-    dbGet('traits?class_key=eq.'+encodeURIComponent(dbClassKey(CLS))+'&term=eq.'+encodeURIComponent(cardTerm)),
-    dbGet('fees?class_key=eq.'+encodeURIComponent(dbClassKey(CLS))+'&term=eq.'+encodeURIComponent(cardTerm)),
-    dbGet('remarks?class_key=eq.'+encodeURIComponent(dbClassKey(CLS))+'&term=eq.'+encodeURIComponent(cardTerm)),
-    dbGet('students?class_key=eq.'+encodeURIComponent(dbClassKey(CLS,session)))
-  ]);}).then(function(res){
-    // Build per-student maps
-    students=res[4]||[];
-    var snapshot=reportClassSnapshot(students,res[0]||[]);
-    var allScores={};var allTraits={};var allFees={};var allRemarks={};
-    (res[0]||[]).forEach(function(s){
-      if(!allScores[s.student_id])allScores[s.student_id]={};
-      allScores[s.student_id][s.subject_index]={ca1:scoreCellValue(s.ca1),ca2:scoreCellValue(s.ca2),ca3:scoreCellValue(s.ca3),exam:scoreCellValue(s.exam)};
+    class_key:dbClassKey(classKey,session),term:cardTerm,academic_session:session
+  }).then(function(){
+    if(LOADED_CLASS_DATA_CONTEXT===cardContext)return true;
+    return loadClass(classKey,null,true).then(function(loaded){
+      if(!loaded)throw {code:'RESULT_CLASS_DATA_UNAVAILABLE'};
+      return true;
     });
-    (res[1]||[]).forEach(function(t){
-      if(!allTraits[t.student_id])allTraits[t.student_id]={affective:{},psychomotor:{}};
-      var key=t.trait_type==='affective'?'affective':'psychomotor';
-      allTraits[t.student_id][key][t.trait_name]=t.rating;
-    });
-    (res[2]||[]).forEach(function(f){allFees[f.student_id]=f;});
-    (res[3]||[]).forEach(function(r){allRemarks[r.student_id]=r;});
+  }).then(function(){
+    if(CLS!==classKey||TERM!==cardTerm||getActiveSession()!==session)throw {code:'RESULT_CONTEXT_MISMATCH'};
+    var data=cachedReportClassData(classKey);
+    students=data.students;
+    var allScores=DB_SCORES;var allTraits=DB_TRAITS;var allFees=DB_FEES;var allRemarks=DB_REMARKS;
     hideLoad();
     wrap.innerHTML=students.map(function(s){
       return buildCard(
@@ -5476,7 +5481,7 @@ function printAll(){
         allTraits[s.id]||{affective:{},psychomotor:{}},
         allFees[s.id]||{},
         allRemarks[s.id]||{},
-        snapshot
+        data.snapshot
       );
     }).join('');
     setTimeout(function(){

@@ -296,7 +296,7 @@ module.exports = async function resultData(req, res) {
         p_action: action,
         p_payload: requestPayload,
       });
-  if (payload?.ok && action === 'read.students' && Array.isArray(payload.rows) && payload.rows.length) {
+  if (payload?.ok && action === 'read.students' && requestPayload.student_id && Array.isArray(payload.rows) && payload.rows.length) {
     const portfolioPayload = await supabaseRpc('school_profile_portfolios_read', {
       p_session_id: session.sessionId,
       p_session_secret: session.sessionSecret,
