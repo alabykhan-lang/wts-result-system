@@ -266,9 +266,12 @@ function computeVerticalLayout(remainingH, subjectCount, flags) {
   const hasAttendance = flags.hasAttendance;
   const hasSignature = flags.hasSignature;
 
+  const blockCount = [hasSubjects, hasTraits, hasFees, hasNextTerm, hasAttendance, true, hasSignature].filter(Boolean).length;
+  const gapCount = blockCount; // gap after summary + between each lower section
+
   const subjHeader = hasSubjects ? 36 : 0; // 18 banner + 18 col header
-  const minRowH = hasSubjects ? (subjectCount > 20 ? 11 : 12.5) : 0;
-  const maxRowH = hasSubjects ? 24 : 0;
+  const minRowH = hasSubjects ? (subjectCount > 20 ? 10.5 : 12) : 0;
+  const maxRowH = hasSubjects ? 28 : 0;
 
   const mins = {
     subjects: hasSubjects ? subjHeader + subjectCount * minRowH : 0,
@@ -278,24 +281,28 @@ function computeVerticalLayout(remainingH, subjectCount, flags) {
     attendance: hasAttendance ? 22 : 0,
     remark: 28,
     signature: hasSignature ? 42 : 0,
+    gaps: gapCount * 6,
   };
   const maxs = {
     subjects: hasSubjects ? subjHeader + subjectCount * maxRowH : 0,
-    traits: hasTraits ? 18 + 145 : 0,
-    fees: hasFees ? 46 : 0,
-    nextTerm: hasNextTerm ? 36 : 0,
-    attendance: hasAttendance ? 34 : 0,
-    remark: 46,
-    signature: hasSignature ? 62 : 0,
+    traits: hasTraits ? 18 + 148 : 0,
+    fees: hasFees ? 42 : 0,
+    nextTerm: hasNextTerm ? 32 : 0,
+    attendance: hasAttendance ? 30 : 0,
+    remark: 40,
+    signature: hasSignature ? 54 : 0,
+    gaps: gapCount * 18,
   };
 
   const minTotal = Object.values(mins).reduce((a, b) => a + b, 0);
   const maxTotal = Object.values(maxs).reduce((a, b) => a + b, 0);
-  const out = { ...mins, rowH: minRowH, extraGap: 0 };
+  const out = { ...mins, rowH: minRowH, gap: 6 };
 
   if (remainingH <= minTotal) {
+    out.gap = 4;
+    const minWithSmallGap = minTotal - mins.gaps + gapCount * out.gap;
     if (hasSubjects && subjectCount > 0) {
-      const otherMin = minTotal - mins.subjects;
+      const otherMin = minWithSmallGap - mins.subjects;
       const availForSubj = Math.max(subjHeader + subjectCount * 9, remainingH - otherMin);
       out.rowH = (availForSubj - subjHeader) / subjectCount;
       out.subjects = availForSubj;
@@ -306,7 +313,7 @@ function computeVerticalLayout(remainingH, subjectCount, flags) {
   if (remainingH >= maxTotal) {
     Object.assign(out, maxs);
     out.rowH = maxRowH;
-    out.extraGap = remainingH - maxTotal;
+    out.gap = 18 + (remainingH - maxTotal) / gapCount;
     return out;
   }
 
@@ -314,6 +321,7 @@ function computeVerticalLayout(remainingH, subjectCount, flags) {
   for (const key of Object.keys(mins)) {
     out[key] = mins[key] + (maxs[key] - mins[key]) * t;
   }
+  out.gap = out.gaps / gapCount;
   if (hasSubjects && subjectCount > 0) {
     out.rowH = (out.subjects - subjHeader) / subjectCount;
   }
@@ -389,6 +397,7 @@ function drawReportCard(doc, data, images) {
   });
 
   if (sections.showSubjects !== false && data.subjects.length) {
+    y += layout.gap;
     const rowH = layout.rowH;
     const cellFontSize = rowH >= 20 ? 7.4 : rowH >= 16 ? 6.8 : 5.9;
     doc.rect(margin, y, width, 18).fill(TEAL);
@@ -419,6 +428,7 @@ function drawReportCard(doc, data, images) {
   }
 
   if (sections.showAffective !== false || sections.showPsycho !== false) {
+    y += layout.gap;
     const bannerH = layout.traits >= 130 ? 18 : 16;
     const tableH = layout.traits - bannerH;
     doc.rect(margin, y, width, bannerH).fill(TEAL);
@@ -432,6 +442,7 @@ function drawReportCard(doc, data, images) {
   }
 
   if (sections.showFees !== false) {
+    y += layout.gap;
     const feeH = layout.fees;
     const fee = data.fees[student.id] || {};
     const balance = Number(fee.total || 0) + Number(fee.debt || 0) - Number(fee.paid || 0);
@@ -440,11 +451,14 @@ function drawReportCard(doc, data, images) {
     y += feeH;
   }
   if (sections.showNextTerm !== false && data.resume) {
+    y += layout.gap;
     const nextH = layout.nextTerm;
-    drawCell(doc, margin, y, width, nextH, 'NEXT TERM BEGINS', data.resume, { background: MINT, valueColor: '#0f766e', align: 'center' });
+    doc.save().rect(margin, y, width, nextH).fillAndStroke(MINT, BORDER).restore();
+    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#0f766e').text(`NEXT TERM BEGINS: ${asText(data.resume)}`, margin + 8, y + (nextH - 8.5) / 2 - 0.5, { width: width - 16, align: 'center', lineBreak: false });
     y += nextH;
   }
   if (sections.showAttendance !== false) {
+    y += layout.gap;
     const attH = layout.attendance;
     const rem = data.remarks[student.id] || {};
     const absent = Number(rem.days_opened || 0) ? Number(rem.days_opened || 0) - Number(rem.days_present || 0) : '';
@@ -452,9 +466,7 @@ function drawReportCard(doc, data, images) {
     y += attH;
   }
 
-  // Anchor General Remark + Signature cleanly to the bottom of the full-page frame
-  if (layout.extraGap > 0) y += layout.extraGap;
-
+  y += layout.gap;
   const remark = autoRemark(summary.avg, data.remarksConfig);
   const remarkH = layout.remark;
   const remarkTextY = y + Math.max(6, (remarkH - 8) / 2 - 2);
@@ -465,9 +477,10 @@ function drawReportCard(doc, data, images) {
   y += remarkH;
 
   if (sections.showSignature !== false) {
+    y += layout.gap;
     const sigH = layout.signature;
     doc.save().rect(margin, y, width, sigH).fillAndStroke(MINT, BORDER).restore();
-    const sigTop = y + Math.max(4, sigH - 42);
+    const sigTop = y + Math.max(4, (sigH - 38) / 2);
     if (images.signature) safeDrawImage(doc, images.signature, margin + 12, sigTop, { fit: [135, 26], align: 'center', valign: 'center' });
     else doc.moveTo(margin + 12, sigTop + 24).lineTo(margin + 149, sigTop + 24).stroke('#999999');
     if (signature.name && !images.signature) doc.font('Helvetica-Oblique').fontSize(9.5).fillColor(NAVY).text(String(signature.name), margin + 12, sigTop + 6, { width: 137, align: 'center', lineBreak: false });
