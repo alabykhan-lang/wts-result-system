@@ -124,13 +124,16 @@ function summaries(students, scores, subjects) {
 }
 function gradeOf(value, grades) {
   if (!hasValue(value)) return { g: '', r: '', c: '#999' };
-  const hit = grades.find((rule) => Number(value) >= Number(rule.min) && Number(value) <= Number(rule.max));
+  const mark = Math.floor(Number(value));
+  const hit = grades.find((rule) => mark >= Number(rule.min) && mark <= Number(rule.max));
   return hit || { g: 'F9', r: 'Fail', c: '#991b1b' };
 }
 function autoRemark(avg, remarks) {
   if (!hasValue(avg)) return '--';
-  const hit = remarks.find((rule) => Number(avg) >= Number(rule.min) && Number(avg) <= Number(rule.max));
-  return hit ? asText(hit.text, '--') : '--';
+  const mark = Math.floor(Number(avg));
+  const matches = (rule) => mark >= Number(rule.min) && mark <= Number(rule.max) && String(rule.text || '').trim();
+  const hit = remarks.find(matches) || DEFAULT_REMARKS.find(matches);
+  return hit ? String(hit.text).trim() : '--';
 }
 function dataUriBuffer(value) {
   const match = /^data:image\/(?:png|jpe?g);base64,([a-z0-9+/=]+)$/i.exec(String(value || ''));
@@ -203,8 +206,9 @@ function subjectsFor(classKey, catalogRows, scoreRows) {
 
 function drawCell(doc, x, y, width, height, label, value, options = {}) {
   doc.save().rect(x, y, width, height).fillAndStroke(options.background || WHITE, options.border || BORDER).restore();
-  doc.font(options.labelFont || 'Helvetica').fontSize(options.labelSize || 6).fillColor(options.labelColor || '#475569').text(String(label || ''), x + 4, y + 3, { width: width - 8, height: height / 2 - 2, lineBreak: false });
-  doc.font(options.valueFont || 'Helvetica-Bold').fontSize(options.valueSize || 8).fillColor(options.valueColor || NAVY).text(String(value || ''), x + 4, y + height / 2, { width: width - 8, height: height / 2 - 2, lineBreak: false, align: options.align || 'left' });
+  // A PDFKit height shorter than a font line silently omits the text.
+  doc.font(options.labelFont || 'Helvetica').fontSize(options.labelSize || 6).fillColor(options.labelColor || '#475569').text(asText(label), x + 4, y + 2, { width: width - 8, lineBreak: false });
+  doc.font(options.valueFont || 'Helvetica-Bold').fontSize(options.valueSize || 8).fillColor(options.valueColor || NAVY).text(asText(value), x + 4, y + height / 2, { width: width - 8, lineBreak: false, align: options.align || 'left' });
 }
 function drawTraitTable(doc, x, y, width, title, traits, values, height) {
   const heading = 16;
@@ -276,7 +280,7 @@ function drawReportCard(doc, data, images) {
     doc.font('Helvetica-Bold').fontSize(7.5).fillColor(WHITE).text('ACADEMIC SUBJECT RESULTS', margin, y + 5, { width, align: 'center', lineBreak: false });
     y += 16;
     const columns = [
-      ['SUBJECT', 0.28], ['C.A. (30%)', 0.10], ['EXAM (70%)', 0.10], ['TOTAL', 0.09], ['GRADE', 0.09], ['CLASS AVG', 0.11], ['HIGHEST', 0.10], ['REMARK', 0.13],
+      ['SUBJECT', 0.30], ['C.A. (30%)', 0.09], ['EXAM (70%)', 0.10], ['TOTAL', 0.08], ['GRADE', 0.07], ['CLASS AVG', 0.09], ['HIGHEST', 0.08], ['REMARK', 0.09],
     ];
     let x = margin;
     columns.forEach((column) => { const w = width * column[1]; doc.rect(x, y, w, 18).fillAndStroke(NAVY, BORDER); doc.font('Helvetica-Bold').fontSize(5.7).fillColor(WHITE).text(column[0], x + 2, y + 6, { width: w - 4, align: 'center', lineBreak: false }); x += w; });
@@ -292,7 +296,7 @@ function drawReportCard(doc, data, images) {
       columns.forEach((column, columnIndex) => {
         const w = width * column[1];
         doc.rect(x, y, w, 13).fillAndStroke(index % 2 ? MINT : WHITE, BORDER);
-        doc.font(columnIndex === 0 ? 'Helvetica-Bold' : 'Helvetica').fontSize(5.9).fillColor(columnIndex === 4 || columnIndex === 7 ? grade.c : columnIndex === 0 ? NAVY : DARK).text(String(values[columnIndex] || ''), x + 2, y + 4, { width: w - 4, align: columnIndex ? 'center' : 'left', lineBreak: false });
+        doc.font(columnIndex === 0 ? 'Helvetica-Bold' : 'Helvetica').fontSize(5.9).fillColor(columnIndex === 4 || columnIndex === 7 ? grade.c : columnIndex === 0 ? NAVY : DARK).text(asText(values[columnIndex]), x + 2, y + 4, { width: w - 4, align: columnIndex ? 'center' : 'left', lineBreak: false });
         x += w;
       });
       y += 13;
