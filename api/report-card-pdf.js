@@ -230,31 +230,101 @@ function subjectsFor(classKey, catalogRows, scoreRows) {
 function drawCell(doc, x, y, width, height, label, value, options = {}) {
   doc.save().rect(x, y, width, height).fillAndStroke(options.background || WHITE, options.border || BORDER).restore();
   if (options.centeredLabel) {
-    doc.font(options.labelFont || 'Helvetica-Bold').fontSize(options.labelSize || 7).fillColor(options.labelColor || WHITE).text(asText(label), x + 4, y + (height - (options.labelSize || 7)) / 2 - 1, { width: width - 8, align: 'center', lineBreak: false });
+    const labelSize = options.labelSize || 7.5;
+    doc.font(options.labelFont || 'Helvetica-Bold').fontSize(labelSize).fillColor(options.labelColor || WHITE).text(asText(label), x + 4, y + (height - labelSize) / 2 - 1, { width: width - 8, align: 'center', lineBreak: false });
     return;
   }
+  const labelSize = options.labelSize || (height >= 30 ? 6.5 : 6);
+  const valueSize = options.valueSize || (height >= 30 ? 8.5 : 8);
+  const labelY = y + Math.max(2, Math.round((height - labelSize - valueSize) * 0.28));
+  const valueY = Math.max(y + height / 2, labelY + labelSize + 2);
   // A PDFKit height shorter than a font line silently omits the text.
-  doc.font(options.labelFont || 'Helvetica').fontSize(options.labelSize || 6).fillColor(options.labelColor || '#475569').text(asText(label), x + 4, y + 2, { width: width - 8, lineBreak: false });
-  doc.font(options.valueFont || 'Helvetica-Bold').fontSize(options.valueSize || 8).fillColor(options.valueColor || NAVY).text(asText(value), x + 4, y + height / 2, { width: width - 8, lineBreak: false, align: options.align || 'left' });
+  doc.font(options.labelFont || 'Helvetica').fontSize(labelSize).fillColor(options.labelColor || '#475569').text(asText(label), x + 4, labelY, { width: width - 8, lineBreak: false });
+  doc.font(options.valueFont || 'Helvetica-Bold').fontSize(valueSize).fillColor(options.valueColor || NAVY).text(asText(value), x + 4, valueY, { width: width - 8, lineBreak: false, align: options.align || 'left' });
 }
 function drawTraitTable(doc, x, y, width, title, traits, values, height) {
-  const heading = 16;
+  const heading = 18;
   const rowHeight = (height - heading) / traits.length;
+  const fontSize = rowHeight >= 20 ? 7.2 : rowHeight >= 16 ? 6.7 : 6.2;
+  const ratingSize = rowHeight >= 20 ? 7.8 : 7;
   doc.save().rect(x, y, width, heading).fillAndStroke(NAVY, BORDER).restore();
-  doc.font('Helvetica-Bold').fontSize(6.5).fillColor(WHITE).text(title, x + 4, y + 5, { width: width - 38, lineBreak: false });
-  doc.font('Helvetica-Bold').fontSize(6.5).fillColor(WHITE).text('RTG', x + width - 30, y + 5, { width: 26, align: 'center', lineBreak: false });
+  doc.font('Helvetica-Bold').fontSize(7).fillColor(WHITE).text(title, x + 5, y + 5.5, { width: width - 40, lineBreak: false });
+  doc.font('Helvetica-Bold').fontSize(7).fillColor(WHITE).text('RTG', x + width - 32, y + 5.5, { width: 28, align: 'center', lineBreak: false });
   traits.forEach((trait, index) => {
     const rowY = y + heading + index * rowHeight;
     const bg = index % 2 ? MINT : WHITE;
     doc.save().rect(x, rowY, width, rowHeight).fillAndStroke(bg, BORDER).restore();
-    doc.font('Helvetica').fontSize(6.2).fillColor(DARK).text(trait, x + 4, rowY + (rowHeight - 7) / 2, { width: width - 38, lineBreak: false });
-    doc.font('Helvetica-Bold').fontSize(7).fillColor(NAVY).text(asText(values[trait]), x + width - 30, rowY + (rowHeight - 8) / 2, { width: 26, align: 'center', lineBreak: false });
+    doc.font('Helvetica').fontSize(fontSize).fillColor(DARK).text(trait, x + 5, rowY + (rowHeight - fontSize) / 2 - 0.5, { width: width - 40, lineBreak: false });
+    doc.font('Helvetica-Bold').fontSize(ratingSize).fillColor(NAVY).text(asText(values[trait]), x + width - 32, rowY + (rowHeight - ratingSize) / 2 - 0.5, { width: 28, align: 'center', lineBreak: false });
   });
+}
+function computeVerticalLayout(remainingH, subjectCount, flags) {
+  const hasSubjects = flags.hasSubjects;
+  const hasTraits = flags.hasTraits;
+  const hasFees = flags.hasFees;
+  const hasNextTerm = flags.hasNextTerm;
+  const hasAttendance = flags.hasAttendance;
+  const hasSignature = flags.hasSignature;
+
+  const subjHeader = hasSubjects ? 36 : 0; // 18 banner + 18 col header
+  const minRowH = hasSubjects ? (subjectCount > 20 ? 11 : 12.5) : 0;
+  const maxRowH = hasSubjects ? 24 : 0;
+
+  const mins = {
+    subjects: hasSubjects ? subjHeader + subjectCount * minRowH : 0,
+    traits: hasTraits ? 16 + 88 : 0,
+    fees: hasFees ? 32 : 0,
+    nextTerm: hasNextTerm ? 24 : 0,
+    attendance: hasAttendance ? 22 : 0,
+    remark: 28,
+    signature: hasSignature ? 42 : 0,
+  };
+  const maxs = {
+    subjects: hasSubjects ? subjHeader + subjectCount * maxRowH : 0,
+    traits: hasTraits ? 18 + 145 : 0,
+    fees: hasFees ? 46 : 0,
+    nextTerm: hasNextTerm ? 36 : 0,
+    attendance: hasAttendance ? 34 : 0,
+    remark: 46,
+    signature: hasSignature ? 62 : 0,
+  };
+
+  const minTotal = Object.values(mins).reduce((a, b) => a + b, 0);
+  const maxTotal = Object.values(maxs).reduce((a, b) => a + b, 0);
+  const out = { ...mins, rowH: minRowH, extraGap: 0 };
+
+  if (remainingH <= minTotal) {
+    if (hasSubjects && subjectCount > 0) {
+      const otherMin = minTotal - mins.subjects;
+      const availForSubj = Math.max(subjHeader + subjectCount * 9, remainingH - otherMin);
+      out.rowH = (availForSubj - subjHeader) / subjectCount;
+      out.subjects = availForSubj;
+    }
+    return out;
+  }
+
+  if (remainingH >= maxTotal) {
+    Object.assign(out, maxs);
+    out.rowH = maxRowH;
+    out.extraGap = remainingH - maxTotal;
+    return out;
+  }
+
+  const t = (remainingH - minTotal) / (maxTotal - minTotal);
+  for (const key of Object.keys(mins)) {
+    out[key] = mins[key] + (maxs[key] - mins[key]) * t;
+  }
+  if (hasSubjects && subjectCount > 0) {
+    out.rowH = (out.subjects - subjHeader) / subjectCount;
+  }
+  return out;
 }
 function drawReportCard(doc, data, images) {
   const pageWidth = doc.page.width;
-  const margin = 24;
+  const pageHeight = doc.page.height;
+  const margin = 20;
   const width = pageWidth - margin * 2;
+  const frameHeight = pageHeight - margin * 2;
   const sections = data.sections;
   const school = data.school;
   const student = data.student;
@@ -308,11 +378,22 @@ function drawReportCard(doc, data, images) {
     y += h;
   }
 
+  const remainingH = Math.max(120, margin + frameHeight - y);
+  const layout = computeVerticalLayout(remainingH, data.subjects.length, {
+    hasSubjects: sections.showSubjects !== false && data.subjects.length > 0,
+    hasTraits: sections.showAffective !== false || sections.showPsycho !== false,
+    hasFees: sections.showFees !== false,
+    hasNextTerm: sections.showNextTerm !== false && Boolean(data.resume),
+    hasAttendance: sections.showAttendance !== false,
+    hasSignature: sections.showSignature !== false,
+  });
+
   if (sections.showSubjects !== false && data.subjects.length) {
-    const rowH = data.subjects.length > 18 ? 11.5 : 13;
-    doc.rect(margin, y, width, 16).fill(TEAL);
-    doc.font('Helvetica-Bold').fontSize(7.5).fillColor(WHITE).text('ACADEMIC SUBJECT RESULTS', margin, y + 5, { width, align: 'center', lineBreak: false });
-    y += 16;
+    const rowH = layout.rowH;
+    const cellFontSize = rowH >= 20 ? 7.4 : rowH >= 16 ? 6.8 : 5.9;
+    doc.rect(margin, y, width, 18).fill(TEAL);
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(WHITE).text('ACADEMIC SUBJECT RESULTS', margin, y + 5, { width, align: 'center', lineBreak: false });
+    y += 18;
     const columns = [
       ['SUBJECT', 0.30], ['C.A. (30%)', 0.09], ['EXAM (70%)', 0.10], ['TOTAL', 0.08], ['GRADE', 0.07], ['CLASS AVG', 0.09], ['HIGHEST', 0.08], ['REMARK', 0.09],
     ];
@@ -330,7 +411,7 @@ function drawReportCard(doc, data, images) {
       columns.forEach((column, columnIndex) => {
         const w = width * column[1];
         doc.rect(x, y, w, rowH).fillAndStroke(index % 2 ? MINT : WHITE, BORDER);
-        doc.font(columnIndex === 0 ? 'Helvetica-Bold' : 'Helvetica').fontSize(5.9).fillColor(columnIndex === 4 || columnIndex === 7 ? grade.c : columnIndex === 0 ? NAVY : DARK).text(asText(values[columnIndex]), x + 2, y + (rowH - 6) / 2, { width: w - 4, align: columnIndex ? 'center' : 'left', lineBreak: false });
+        doc.font(columnIndex === 0 ? 'Helvetica-Bold' : 'Helvetica').fontSize(cellFontSize).fillColor(columnIndex === 4 || columnIndex === 7 ? grade.c : columnIndex === 0 ? NAVY : DARK).text(asText(values[columnIndex]), x + 3, y + (rowH - cellFontSize) / 2 - 0.5, { width: w - 6, align: columnIndex ? 'center' : 'left', lineBreak: false });
         x += w;
       });
       y += rowH;
@@ -338,44 +419,62 @@ function drawReportCard(doc, data, images) {
   }
 
   if (sections.showAffective !== false || sections.showPsycho !== false) {
-    doc.rect(margin, y, width, 16).fill(TEAL);
-    doc.font('Helvetica-Bold').fontSize(7.5).fillColor(WHITE).text('PERSONAL DEVELOPMENT ASSESSMENT', margin, y + 5, { width, align: 'center', lineBreak: false });
-    y += 16;
+    const bannerH = layout.traits >= 130 ? 18 : 16;
+    const tableH = layout.traits - bannerH;
+    doc.rect(margin, y, width, bannerH).fill(TEAL);
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(WHITE).text('PERSONAL DEVELOPMENT ASSESSMENT', margin, y + (bannerH - 8) / 2, { width, align: 'center', lineBreak: false });
+    y += bannerH;
     const tableWidth = sections.showAffective !== false && sections.showPsycho !== false ? (width - 8) / 2 : width;
     const traits = data.traits[student.id] || { affective: {}, psychomotor: {} };
-    if (sections.showAffective !== false) drawTraitTable(doc, margin, y, tableWidth, 'AFFECTIVE TRAITS', AFFECTIVE, traits.affective, 88);
-    if (sections.showPsycho !== false) drawTraitTable(doc, margin + (sections.showAffective !== false ? tableWidth + 8 : 0), y, tableWidth, 'PSYCHOMOTOR SKILLS', PSYCHOMOTOR, traits.psychomotor, 88);
-    y += 88;
+    if (sections.showAffective !== false) drawTraitTable(doc, margin, y, tableWidth, 'AFFECTIVE TRAITS', AFFECTIVE, traits.affective, tableH);
+    if (sections.showPsycho !== false) drawTraitTable(doc, margin + (sections.showAffective !== false ? tableWidth + 8 : 0), y, tableWidth, 'PSYCHOMOTOR SKILLS', PSYCHOMOTOR, traits.psychomotor, tableH);
+    y += tableH;
   }
 
   if (sections.showFees !== false) {
+    const feeH = layout.fees;
     const fee = data.fees[student.id] || {};
     const balance = Number(fee.total || 0) + Number(fee.debt || 0) - Number(fee.paid || 0);
     const feeLabels = [['SCHOOL FEES STATUS', ''], ['Amount Paid', fee.paid ? `N${Number(fee.paid).toLocaleString()}` : '--'], ['Previous Debt', fee.debt ? `N${Number(fee.debt).toLocaleString()}` : '--'], ['Outstanding Balance', fee.total ? `N${balance.toLocaleString()}` : '--']];
-    feeLabels.forEach((item, index) => drawCell(doc, margin + index * (width / 4), y, width / 4, 32, item[0], item[1], { centeredLabel: index === 0, background: index === 0 ? NAVY : MINT, labelColor: index === 0 ? WHITE : '#475569', valueColor: index === 0 ? WHITE : (index === 3 && balance > 0 ? '#c0392b' : NAVY), align: 'center' }));
-    y += 32;
+    feeLabels.forEach((item, index) => drawCell(doc, margin + index * (width / 4), y, width / 4, feeH, item[0], item[1], { centeredLabel: index === 0, background: index === 0 ? NAVY : MINT, labelColor: index === 0 ? WHITE : '#475569', valueColor: index === 0 ? WHITE : (index === 3 && balance > 0 ? '#c0392b' : NAVY), align: 'center' }));
+    y += feeH;
   }
   if (sections.showNextTerm !== false && data.resume) {
-    drawCell(doc, margin, y, width, 25, 'NEXT TERM BEGINS', data.resume, { background: MINT, valueColor: '#0f766e', align: 'center' });
-    y += 25;
+    const nextH = layout.nextTerm;
+    drawCell(doc, margin, y, width, nextH, 'NEXT TERM BEGINS', data.resume, { background: MINT, valueColor: '#0f766e', align: 'center' });
+    y += nextH;
   }
   if (sections.showAttendance !== false) {
+    const attH = layout.attendance;
     const rem = data.remarks[student.id] || {};
     const absent = Number(rem.days_opened || 0) ? Number(rem.days_opened || 0) - Number(rem.days_present || 0) : '';
-    [['Days opened', asText(rem.days_opened, '--')], ['Days present', asText(rem.days_present, '--')], ['Days absent', hasValue(absent) ? absent : '--'], ['Subjects passed', `${summary.passed}/${summary.count}`]].forEach((item, index) => drawCell(doc, margin + index * (width / 4), y, width / 4, 22, item[0], item[1], { align: 'center' }));
-    y += 22;
+    [['Days opened', asText(rem.days_opened, '--')], ['Days present', asText(rem.days_present, '--')], ['Days absent', hasValue(absent) ? absent : '--'], ['Subjects passed', `${summary.passed}/${summary.count}`]].forEach((item, index) => drawCell(doc, margin + index * (width / 4), y, width / 4, attH, item[0], item[1], { align: 'center' }));
+    y += attH;
   }
+
+  // Anchor General Remark + Signature cleanly to the bottom of the full-page frame
+  if (layout.extraGap > 0) y += layout.extraGap;
+
   const remark = autoRemark(summary.avg, data.remarksConfig);
-  doc.font('Helvetica-Bold').fontSize(7).fillColor(NAVY).text('GENERAL REMARK', margin, y + 8, { width: 85, lineBreak: false });
-  doc.moveTo(margin + 88, y + 20).lineTo(margin + width, y + 20).stroke('#aaaaaa');
-  doc.font('Helvetica-Bold').fontSize(7).fillColor('#0f766e').text(remark, margin + 88, y + 8, { width: width - 88, lineBreak: false, ellipsis: true });
-  y += 28;
+  const remarkH = layout.remark;
+  const remarkTextY = y + Math.max(6, (remarkH - 8) / 2 - 2);
+  doc.save().rect(margin, y, width, remarkH).fillAndStroke(WHITE, BORDER).restore();
+  doc.font('Helvetica-Bold').fontSize(7.5).fillColor(NAVY).text('GENERAL REMARK', margin + 8, remarkTextY, { width: 90, lineBreak: false });
+  doc.moveTo(margin + 100, remarkTextY + 11).lineTo(margin + width - 8, remarkTextY + 11).stroke('#aaaaaa');
+  doc.font('Helvetica-Bold').fontSize(7.5).fillColor('#0f766e').text(remark, margin + 100, remarkTextY, { width: width - 110, lineBreak: false, ellipsis: true });
+  y += remarkH;
+
   if (sections.showSignature !== false) {
-    if (images.signature) safeDrawImage(doc, images.signature, margin + 8, y, { fit: [135, 30], align: 'center', valign: 'center' });
-    else doc.moveTo(margin + 8, y + 27).lineTo(margin + 145, y + 27).stroke('#999999');
-    if (signature.name && !images.signature) doc.font('Helvetica-Oblique').fontSize(9).fillColor(NAVY).text(String(signature.name), margin + 8, y + 8, { width: 137, align: 'center', lineBreak: false });
-    doc.font('Helvetica-Bold').fontSize(6.5).fillColor(NAVY).text(asText(signature.title, 'Proprietor').toUpperCase(), margin + 8, y + 30, { width: 137, align: 'center', lineBreak: false });
+    const sigH = layout.signature;
+    doc.save().rect(margin, y, width, sigH).fillAndStroke(MINT, BORDER).restore();
+    const sigTop = y + Math.max(4, sigH - 42);
+    if (images.signature) safeDrawImage(doc, images.signature, margin + 12, sigTop, { fit: [135, 26], align: 'center', valign: 'center' });
+    else doc.moveTo(margin + 12, sigTop + 24).lineTo(margin + 149, sigTop + 24).stroke('#999999');
+    if (signature.name && !images.signature) doc.font('Helvetica-Oblique').fontSize(9.5).fillColor(NAVY).text(String(signature.name), margin + 12, sigTop + 6, { width: 137, align: 'center', lineBreak: false });
+    doc.font('Helvetica-Bold').fontSize(6.8).fillColor(NAVY).text(asText(signature.title, 'Proprietor').toUpperCase(), margin + 12, sigTop + 28, { width: 137, align: 'center', lineBreak: false });
   }
+
+  doc.save().lineWidth(1.5).rect(margin, margin, width, frameHeight).stroke(NAVY).restore();
 }
 
 function makePdf(data) {
