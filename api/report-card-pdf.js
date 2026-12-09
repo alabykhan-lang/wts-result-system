@@ -343,14 +343,21 @@ function drawReportCard(doc, data, images) {
   y += 7;
 
   if (sections.showHeader !== false) {
-    const h = 62;
+    const hasLogo = Boolean(images.logo);
+    const hasPhoto = sections.showPhoto !== false && Boolean(images.photo);
+    const h = hasLogo ? 96 : 56;
     doc.rect(margin, y, width, h).fill(NAVY);
-    safeDrawImage(doc, images.logo, margin + 8, y + 7, { fit: [50, 50], align: 'center', valign: 'center' });
-    const tx = margin + (images.logo ? 68 : 12);
-    doc.font('Helvetica-Bold').fontSize(13).fillColor(TEAL).text(asText(school.name, 'WAY TO SUCCESS STANDARD SCHOOLS').toUpperCase(), tx, y + 11, { width: width - 130, lineBreak: false });
-    doc.font('Helvetica').fontSize(6.5).fillColor('#dbe7f5').text(asText(school.addr), tx, y + 29, { width: width - 130, lineBreak: false });
-    doc.font('Helvetica').fontSize(6.5).fillColor('#dbe7f5').text(`Phone: ${asText(school.phone)} | Email: ${asText(school.email)}`, tx, y + 40, { width: width - 130, lineBreak: false });
-    if (sections.showPhoto !== false) safeDrawImage(doc, images.photo, margin + width - 55, y + 5, { fit: [45, 52], align: 'center', valign: 'center' });
+    if (hasLogo) {
+      safeDrawImage(doc, images.logo, margin + (width - 44) / 2, y + 4, { fit: [44, 44], align: 'center', valign: 'center' });
+    }
+    const textPad = hasPhoto ? 64 : 12;
+    const textX = margin + textPad;
+    const textW = width - textPad * 2;
+    const nameY = y + (hasLogo ? 52 : 10);
+    doc.font('Helvetica-Bold').fontSize(13.5).fillColor(TEAL).text(asText(school.name, 'WAY TO SUCCESS STANDARD SCHOOLS').toUpperCase(), textX, nameY, { width: textW, align: 'center', lineBreak: false });
+    doc.font('Helvetica').fontSize(6.8).fillColor('#dbe7f5').text(asText(school.addr), textX, nameY + 17, { width: textW, align: 'center', lineBreak: false });
+    doc.font('Helvetica').fontSize(6.8).fillColor('#dbe7f5').text(`Phone: ${asText(school.phone)} | Email: ${asText(school.email)}`, textX, nameY + 28, { width: textW, align: 'center', lineBreak: false });
+    if (hasPhoto) safeDrawImage(doc, images.photo, margin + width - 56, y + (h - 54) / 2, { fit: [46, 54], align: 'center', valign: 'center' });
     y += h;
   }
 
