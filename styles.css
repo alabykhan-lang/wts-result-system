@@ -68,6 +68,7 @@ html.wts-android-webview {
 }
 
 #auth-screen { z-index: 2147483645 !important; }
+#central-retry[hidden] { display: none; }
 /* Keep the module intro above sign-in and leave the portal menu usable. */
 .portalIntro {
   z-index: 2147483646;
