@@ -1396,8 +1396,7 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
                 <option value="jss3">JSS 3</option>
               </optgroup>
               <optgroup label="Senior Secondary">
-                <option value="ss1-general">SS1 - General</option><option value="ss1-science">SS1 - Science</option>
-                <option value="ss1-arts">SS1 - Arts</option><option value="ss1-commercial">SS1 - Commercial</option>
+                <option value="ss1-general">SS1</option>
                 <option value="ss2-science">SS2 - Science</option><option value="ss2-arts">SS2 - Arts</option>
                 <option value="ss2-business">SS2 - Business</option>
                 <option value="ss3-science">SS3 - Science</option><option value="ss3-arts">SS3 - Arts</option>
@@ -1853,11 +1852,10 @@ function loginSuccess(user,mode){
   document.getElementById('sb-user-name').textContent=user.full_name;
   var badge=document.getElementById('sb-role-badge');
   var elevated=hasResultManagementAccess();
+  badge.textContent=String(user._access_role||'Unknown role').replace(/_/g,' ');badge.className='badge-access';
   if(elevated){
-    badge.textContent='Results management';badge.className='badge-access';
     document.body.classList.add('results-management-mode');
   }else{
-    badge.textContent='Result access';badge.className='badge-access';
     document.body.classList.remove('results-management-mode');
   }
   // Set logo on auth screen
@@ -2266,6 +2264,7 @@ function centralResultRead(path){
     throw error;
   });
 }
+
 function loadResultSubjectCatalog(){
   if(!isCentralAuth())return Promise.resolve(RESULT_SUBJECT_CATALOG);
   return resultDataRequest('read.subjects',{}).then(function(payload){
@@ -3012,10 +3011,10 @@ var DEPTS={
   'jss1':          {label:'JSS 1',           subjects:['English Language','Mathematics','Cultural & Creative Arts','Yoruba','Physical & Health Education','Business Studies','Citizenship and Social Values','Intermediate Science','Islamic Studies','Livestock Farming','Digital Literacy','History']},
   'jss2':          {label:'JSS 2',           subjects:['English Language','Mathematics','Cultural & Creative Arts','Yoruba','Physical & Health Education','Business Studies','Intermediate Science','Citizenship','Livestock Farming','Digital Literacy','Islamic Studies','History']},
   'jss3':          {label:'JSS 3',           subjects:['English Language','Mathematics','Cultural & Creative Arts','Yoruba','Physical & Health Education','Business Studies','Social and Citizenship','Livestock Farming','Digital Literacy','History','Intermediate Science','Islamic Studies']},
-  'ss1-general':   {label:'SS1 - General',   subjects:['English Language','Mathematics','Digital Technology','Economics','Citizenship & Heritage Studies','Biology','Physics','Chemistry','Government','I.R.S','Financial Accounting','Commerce','Geography','Agricultural Science','Livestock Farming','Yoruba']},
+  'ss1-general':   {label:'SS1',   subjects:['English Language','Mathematics','Digital Technology','Economics','Citizenship & Heritage Studies','Biology','Physics','Chemistry','Government','I.R.S','Financial Accounting','Commerce','Geography','Agricultural Science','Livestock Farming','Yoruba']},
   'ss1-science':   {label:'SS1 - Science',   subjects:['English Language','Mathematics','Digital Technology','Economics','Citizenship & Heritage Studies','Biology','Physics','Chemistry','Agricultural Science','Livestock Farming','Geography']},
   'ss1-arts':      {label:'SS1 - Arts',      subjects:['English Language','Mathematics','Digital Technology','Economics','Citizenship & Heritage Studies','Government','I.R.S','Yoruba','Livestock Farming']},
-  'ss1-commercial':{label:'SS1 - Commercial',subjects:['English Language','Mathematics','Digital Technology','Economics','Citizenship & Heritage Studies','Financial Accounting','Commerce','Government','Livestock Farming']},
+  'ss1-commercial':{label:'SS1 Business',subjects:['English Language','Mathematics','Digital Technology','Economics','Citizenship & Heritage Studies','Financial Accounting','Commerce','Government','Livestock Farming']},
   'ss2-science':   {label:'SS2 - Science',   subjects:['English Language','Mathematics','Digital Technology','Economics','Citizenship & Heritage Studies','Biology','Physics','Chemistry','Agricultural Science','Livestock Farming','Geography']},
   'ss2-arts':      {label:'SS2 - Arts',      subjects:['English Language','Mathematics','Digital Technology','Economics','Citizenship & Heritage Studies','Literature','Government','I.R.S','Yoruba','Livestock Farming']},
   'ss2-business':  {label:'SS2 - Business',  subjects:['English Language','Mathematics','Digital Technology','Economics','Citizenship & Heritage Studies','Financial Accounting','Commerce','Government','Livestock','Marketing']},
@@ -3023,6 +3022,8 @@ var DEPTS={
   'ss3-arts':      {label:'SS3 - Arts',      subjects:['English Language','Mathematics','Economics','Citizenship & Heritage Studies','Literature','Government','I.R.S','Yoruba','Digital Technology','Livestock Farming']},
   'ss3-business':  {label:'SS3 - Business',  subjects:['English Language','Mathematics','Digital Technology','Economics','Citizenship & Heritage Studies','Financial Accounting','Commerce','Government','Livestock','Marketing']}
 };
+// Active presentation membership only. ALL_CLASSES/DEPTS retain historical keys.
+var PRESENTATION_CLASSES=['creche','kg1','kg2','nursery1','nursery2','primary1','primary2','primary3','primary4','primary5','jss1','jss2','jss3','ss1-general','ss2-science','ss2-arts','ss2-business','ss3-science','ss3-arts','ss3-business'];
 var ALL_CLASSES=['creche','kg1','kg2','nursery1','nursery2','primary1','primary2','primary3','primary4','primary5','jss1','jss2','jss3','ss1-general','ss1-science','ss1-arts','ss1-commercial','ss2-science','ss2-arts','ss2-business','ss3-science','ss3-arts','ss3-business'];
 var SECONDARY_CLASSES=['jss1','jss2','jss3','ss1-general','ss1-science','ss1-arts','ss1-commercial','ss2-science','ss2-arts','ss2-business','ss3-science','ss3-arts','ss3-business'];
 // Creche to Primary 5 are pupils. JSS1 to SS3 are students.
@@ -3071,7 +3072,7 @@ function getPromotionRule(classKey){
   return getPromotionCfg()[classKey]||defaultPromotionRule(classKey);
 }
 function promotionTargetOptions(selected){
-  var opts=[''].concat(ALL_CLASSES);
+  var opts=[''].concat(PRESENTATION_CLASSES);
   return opts.map(function(key){
     var label=key?(DEPTS[key]?DEPTS[key].label:key):'No carry forward';
     return '<option value="'+key+'" '+(key===selected?'selected':'')+'>'+label+'</option>';
@@ -3556,15 +3557,16 @@ function goHome(){
 }
 
 var SENIOR_LEVELS=[
-  {key:'ss1',label:'SS1',options:['ss1-general','ss1-science','ss1-arts','ss1-commercial']},
-  {key:'ss2',label:'SS2',options:['ss2-science','ss2-arts','ss2-business']},
-  {key:'ss3',label:'SS3',options:['ss3-science','ss3-arts','ss3-business']}
+  {key:'ss1',label:'SS1',options:PRESENTATION_CLASSES.filter(function(key){return key.indexOf('ss1-')===0;})},
+  {key:'ss2',label:'SS2',options:PRESENTATION_CLASSES.filter(function(key){return key.indexOf('ss2-')===0;})},
+  {key:'ss3',label:'SS3',options:PRESENTATION_CLASSES.filter(function(key){return key.indexOf('ss3-')===0;})}
 ];
 var SENIOR_LEVEL_BY_KEY={ss1:SENIOR_LEVELS[0],ss2:SENIOR_LEVELS[1],ss3:SENIOR_LEVELS[2]};
 
 function openDepartmentPicker(level){
   var config=SENIOR_LEVEL_BY_KEY[level];
   if(!config){showToast('Unknown senior-secondary class','error');return;}
+  if(config.options.length===1){enterClass(config.options[0]);return;}
   var title=document.getElementById('department-modal-title');
   var options=document.getElementById('department-options');
   var modal=document.getElementById('modal-department');
@@ -3695,10 +3697,10 @@ function changeTerm(newTerm){
 // HOME PAGE
 // ============================================================
 var HOME_GROUPS=[
-  {grid:'hg-early',keys:['creche','kg1','kg2','nursery1','nursery2']},
-  {grid:'hg-primary',keys:['primary1','primary2','primary3','primary4','primary5']},
-  {grid:'hg-jss',keys:['jss1','jss2','jss3']},
-  {grid:'hg-ss',keys:['ss1-general','ss1-science','ss1-arts','ss1-commercial','ss2-science','ss2-arts','ss2-business','ss3-science','ss3-arts','ss3-business']}
+  {grid:'hg-early',keys:PRESENTATION_CLASSES.slice(0,5)},
+  {grid:'hg-primary',keys:PRESENTATION_CLASSES.slice(5,10)},
+  {grid:'hg-jss',keys:PRESENTATION_CLASSES.slice(10,13)},
+  {grid:'hg-ss',keys:PRESENTATION_CLASSES.slice(13,20)}
 ];
 
 function renderHome(){
@@ -3708,19 +3710,7 @@ function renderHome(){
   HOME_GROUPS.forEach(function(group){
     var el=document.getElementById(group.grid);
     if(!el)return;
-    if(group.grid==='hg-ss'){
-      el.innerHTML=SENIOR_LEVELS.map(function(level){
-        return'<div class="class-card" id="cc-'+level.key+'">'
-          +'<div class="cc-name">'+escapeHtml(level.label)+'</div>'
-          +'<div class="cc-count">Choose department</div>'
-          +'</div>';
-      }).join('');
-      SENIOR_LEVELS.forEach(function(level){
-        var card=document.getElementById('cc-'+level.key);
-        if(card)card.onclick=function(){openDepartmentPicker(level.key);};
-      });
-      return;
-    }
+
     var html='';
     group.keys.forEach(function(key){
       var d=DEPTS[key];if(!d)return;
@@ -5375,7 +5365,7 @@ function renderCardHome(){
   var cf=document.getElementById('rc-class-filter');
   if(cf){
     cf.innerHTML='<option value="">All classes</option>'+
-      Object.keys(DEPTS).map(function(k){return'<option value="'+k+'">'+DEPTS[k].label+'</option>';}).join('');
+      PRESENTATION_CLASSES.map(function(k){return'<option value="'+k+'">'+escapeHtml(DEPTS[k].label)+'</option>';}).join('');
   }
   // Load students for all classes that have data in DB
   var loadedAny=Object.keys(DB_STUDENTS).some(function(k){return DB_STUDENTS[k].length>0;});
@@ -6303,7 +6293,14 @@ function setAllStaffWriteAccess(enabled){
     return loadStaffWriteAccess();
   });
 }
+function presentationClassOptions(selected){
+  return PRESENTATION_CLASSES.map(function(key){
+    return '<option value="'+escapeHtml(key)+'" '+(key===selected?'selected':'')+'>'+escapeHtml(DEPTS[key].label)+'</option>';
+  }).join('');
+}
 function renderSettings(){
+  var subjectSelect=document.getElementById('dept-sel');
+  if(subjectSelect)subjectSelect.innerHTML=presentationClassOptions(subjectSelect.value);
   setupSettingsDashboard();
   var ki=document.getElementById('gemini-key-input');if(ki)ki.value='';
   if(SETTINGS_CATEGORY==='ai')loadProviderStatus();
