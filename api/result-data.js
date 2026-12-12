@@ -33,7 +33,30 @@ module.exports = async function resultData(req, res) {
     return;
   }
 
-  const action = body.action.trim();
+  const action = body.action.trim().toLowerCase();
+  const outputAction = action.replace(/^history\./, '').replace(/^read\./, '');
+  if (['report_cards.generate', 'report_card', 'report_cards', 'results.export'].includes(outputAction) || /^report_cards?\./.test(outputAction)) {
+    const identity = await supabaseRpc('school_result_api', {
+      p_session_id: session.sessionId,
+      p_session_secret: session.sessionSecret,
+      p_action: 'identity.context',
+      p_payload: {},
+    });
+    if (identity?.ok !== true) {
+      sendJson(res, authStatus(identity?.code), identity || { ok: false, code: 'RESULT_SESSION_REQUIRED' });
+      return;
+    }
+    if (identity.teacher_restricted === true || (identity.teacher_restricted === undefined && ['teacher', 'results_teacher'].includes(identity.access_role))) {
+      sendJson(res, 403, { ok: false, code: 'RESULT_TEACHER_REPORT_OUTPUT_DENIED' });
+      return;
+    }
+    const permissions = Array.isArray(identity.permissions) ? identity.permissions : [];
+    const requiredPermission = outputAction === 'results.export' ? 'results.export' : 'report_cards.generate';
+    if (!permissions.includes(requiredPermission) && !permissions.includes('results.manage')) {
+      sendJson(res, 403, { ok: false, code: 'RESULT_REPORT_OUTPUT_PERMISSION_REQUIRED' });
+      return;
+    }
+  }
   if (['agent_keys.list', 'agent_keys.create', 'agent_keys.revoke'].includes(action)) {
     // Use the server's existing protected system-owner role, never a role
     // supplied by the browser or the broader Results management permissions.

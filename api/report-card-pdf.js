@@ -532,6 +532,26 @@ module.exports = async function reportCardPdf(req, res) {
     sendJson(res, 401, { ok: false, code: 'RESULT_SESSION_REQUIRED' });
     return;
   }
+  // This gate precedes every output path, including history and whole-class PDFs.
+  const identity = await supabaseRpc('school_result_api', {
+    p_session_id: session.sessionId,
+    p_session_secret: session.sessionSecret,
+    p_action: 'identity.context',
+    p_payload: {},
+  });
+  if (identity?.ok !== true) {
+    sendJson(res, authStatus(identity?.code), identity || { ok: false, code: 'RESULT_SESSION_REQUIRED' });
+    return;
+  }
+  if (identity.teacher_restricted === true || (identity.teacher_restricted === undefined && ['teacher', 'results_teacher'].includes(identity.access_role))) {
+    sendJson(res, 403, { ok: false, code: 'RESULT_TEACHER_REPORT_OUTPUT_DENIED' });
+    return;
+  }
+  const permissions = Array.isArray(identity.permissions) ? identity.permissions : [];
+  if (!permissions.includes('report_cards.generate') && !permissions.includes('results.manage')) {
+    sendJson(res, 403, { ok: false, code: 'RESULT_REPORT_OUTPUT_PERMISSION_REQUIRED' });
+    return;
+  }
   const query = req.query || {};
   const classKey = String(query.class_key || '').trim();
   const term = String(query.term || '').trim();
