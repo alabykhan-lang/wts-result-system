@@ -990,7 +990,7 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
         <h3 id="sheet-title" style="font-family:'Playfair Display',serif;color:var(--g1);font-size:1.1rem;flex:1;margin:0"></h3>
         <span id="sheet-pub-badge" style="display:none;background:#10b981;color:#fff;font-size:.72rem;font-weight:700;padding:3px 10px;border-radius:20px">Published</span>
       </div>
-      <p class="result-staff-write-note">Management has turned off score entry for this account. Existing scores remain available for viewing and cross-checking.</p>
+      <p class="result-staff-write-note" id="entry-reason">This sheet is read-only.</p>
       <div class="tbl-wrap score-sheet-table" style="margin-bottom:14px">
         <div class="sheet-header">
           <span>#</span><span id="sheet-name-head">Student</span>
@@ -1221,12 +1221,13 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
               <strong style="display:block;color:var(--g1);font-size:.86rem">Choose who may record or edit scores</strong>
               <small id="staff-write-access-status" style="display:block;margin-top:4px;color:var(--gray);font-size:.72rem">Loading staff access…</small>
             </div>
-            <div class="staff-write-actions">
-              <button type="button" class="btn btn-primary btn-sm" onclick="setAllStaffWriteAccess(true)">Turn on all</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="setAllStaffWriteAccess(false)">Turn off all</button>
-            </div>
+
           </div>
-          <div class="result-staff-write-note">You can view and cross-check existing records, but score entry, Smart Recording saves, and edits are disabled for this account until management turns write access on.</div>
+          <div class="staff-write-actions">
+            <button type="button" class="btn btn-primary btn-sm" onclick="setSchoolEntry(true)">Open school entry</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="setSchoolEntry(false)">Close school entry</button>
+          </div>
+          <p>The switch controls an individual grant. Scope openings apply separately. Both grant options stay within assignments. Published subjects remain locked until reopened.</p>
           <div id="staff-write-access-list" class="staff-write-list"><div style="font-size:.78rem;color:var(--gray)">Loading staff list…</div></div>
         </div>
       </div>
@@ -1752,6 +1753,8 @@ function refreshResultEntryCapability(subjectIndex){
   return resultActionRequest('settings.effective.read',{class_key:dbClassKey(CLS),subject_index:subjectIndex}).then(function(data){
     if(epoch!==CURRENT_USER||selectionEpoch!==RESULT_CAPABILITY_EPOCH||key!==resultEntryCapabilityKey(subjectIndex))return false;
     var capability=data.entry_capability||{};
+    var message=document.getElementById('entry-reason');
+    if(message)message.textContent=capability.code==='RESULT_SUBJECT_PUBLISHED'?'Published and locked. Management must reopen this subject before entry.':'Read-only for this assignment or term. Reopen the sheet after a grant changes.';
     RESULT_WRITE_ENABLED=capability.ok===true&&capability.result_write_enabled===true;
     RESULT_ENTRY_CAPABILITY_KEY=RESULT_WRITE_ENABLED?key:'';
     document.body.classList.toggle('result-staff-write-disabled',!RESULT_WRITE_ENABLED);
@@ -4386,6 +4389,7 @@ function confirmedScoreResponse(studentId,subjectIdx,response,version,origin){
 function scoreSaveMessage(error){
   var code=error&&error.code;
   if(code==='RESULT_ACADEMIC_CONTEXT_READ_ONLY'||code==='RESULT_ACADEMIC_TERM_READ_ONLY'||code==='RESULT_OPERATING_MODE_READ_ONLY')return 'Save failed — this previous or closed academic context is read-only.';
+  if(code==='RESULT_SUBJECT_PUBLISHED')return 'Published subject locked. No changes saved.';
   if(code==='RESULT_STAFF_WRITE_DISABLED')return 'Save failed — management has turned off score entry for this account.';
   if(code==='RESULT_TERM_NOT_ACTIVE'||code==='RESULT_CONTEXT_MISMATCH'||code==='RESULT_TERM_INVALID')return 'Save failed — not recorded: select the selected class, session and term again.';
   if(code==='RESULT_ACADEMIC_SESSION_NOT_ACTIVE'||code==='RESULT_CONTEXT_INVALID')return 'Save failed — not recorded: select the selected academic session again.';
@@ -4548,10 +4552,12 @@ async function openSheet(idx){
     document.getElementById('sheet-rows').innerHTML=html;
     document.querySelectorAll('#sheet-rows .sc-inp').forEach(function(inp){
       inp.addEventListener('focus',function(){
+        if(inp.readOnly||!canWriteResults())return;
         var sid=inp.getAttribute('data-sid');
         confirmSavedScoreEdit(sid,currentSheetIdx,inp);
       });
       inp.addEventListener('input',function(){
+        if(inp.readOnly||!canWriteResults())return;
         var sid=inp.getAttribute('data-sid');
         var field=inp.getAttribute('data-field');
         var max=field==='exam'?70:10;
@@ -6348,6 +6354,7 @@ function setupSettingsDashboard(){
   showSettingsCategory(SETTINGS_CATEGORY,false);
 }
 var STAFF_WRITE_ACCESS=null;
+var staffListVersion=0;
 function canManageStaffWriteAccess(){
   return isCentralAuth()&&(hasResultPermission('result_users.manage')||hasResultPermission('results.manage')||hasResultPermission('result_settings.manage'));
 }
@@ -6371,26 +6378,28 @@ function renderStaffWriteAccess(){
     return;
   }
   var data=STAFF_WRITE_ACCESS||{};
+
+  var rows=Array.isArray(data.rows)?data.rows:[];
   var policy=data.policy||{};
   var defaultEnabled=policy.default_write_enabled===true;
-  var rows=Array.isArray(data.rows)?data.rows:[];
-  if(status)status.textContent='Default for active Results staff: '+(defaultEnabled?'ON':'OFF')+'. Individual staff can override this default.';
+  if(status)status.textContent='Default for teachers without an explicit decision: '+(defaultEnabled?'ON':'OFF')+'. Open sheets count assigned, unpublished subjects in the current term.';
   if(!list)return;
   if(!rows.length){
     list.innerHTML='<div style="font-size:.78rem;color:var(--gray)">No active Results staff grants were found.</div>';
     return;
   }
   list.innerHTML=rows.map(function(row){
-    var eligible=row.eligible_for_score_entry!==false;
-    var enabled=row.write_enabled===true;
+    var eligible=row.eligible_for_score_entry===true;
+    var enabled=row.teacher===true?row.individual_grant===true:row.write_enabled===true;
     var label=row.full_name||row.staff_number||'Unnamed staff';
     var access=row.results_access===false?'No Results access':(row.access_role||'Results staff');
     var details=[row.staff_number,row.registry_role||row.designation,access].filter(Boolean).join(' · ');
-    var state=eligible?(enabled?'ON':'OFF'):'NO SCORE-ENTRY GRANT';
+    if(row.teacher===true)details+=' · Open sheets: '+String(row.open_sheets);
+    var state=eligible?(row.teacher===true?(enabled?'Grant ON':'Grant OFF'):(enabled?'ON':'OFF')):'NO SCORE-ENTRY GRANT';
     var stateClass=eligible?(enabled?'on':'off'):'locked';
     return '<div class="staff-write-row">'
       +'<div class="staff-write-copy"><strong>'+escapeHtml(label)+'</strong><small>'+escapeHtml(details||'Active Results account')+'</small></div>'
-      +'<select class="staff-write-scope" data-scope-person="'+escapeHtml(row.person_id||'')+'" '+(enabled&&eligible?'':'disabled')+' style="margin-right:10px;padding:3px 6px;border-radius:6px;border:1px solid #ddd;font-size:0.75rem;"><option value="default" '+(row.write_scope!=='override'?'selected':'')+'>Default Scope</option><option value="override" '+(row.write_scope==='override'?'selected':'')+'>Full Override</option></select>'+'<span class="staff-write-state '+stateClass+'">'+state+'</span>'
+      +'<select class="staff-write-scope" data-scope-person="'+escapeHtml(row.person_id||'')+'" '+(eligible?'':'disabled')+' style="margin-right:10px;padding:3px 6px;border-radius:6px;border:1px solid #ddd;font-size:0.75rem;"><option value="default" '+(row.write_scope!=='override'?'selected':'')+'>Default Scope</option><option value="override" '+(row.write_scope==='override'?'selected':'')+'>Full Override</option></select>'+'<span class="staff-write-state '+stateClass+'">'+state+'</span>'
       +'<label class="staff-write-toggle" title="'+(eligible?'Toggle score-entry access':'This account has no score-entry permission')+'">'
       +'<input type="checkbox" data-staff-write-person="'+escapeHtml(row.person_id||'')+'" '+(enabled?'checked ':'')+(!eligible?'disabled ':'')+'/>'
       +'<span></span></label></div>';
@@ -6405,6 +6414,8 @@ function renderStaffWriteAccess(){
   list.querySelectorAll('select[data-scope-person]').forEach(function(select){
     select.addEventListener('change',function(){
       var p=select.getAttribute('data-scope-person');
+      var toggle=select.closest('.staff-write-row').querySelector('input[data-staff-write-person]');
+      if(!toggle.checked)return;
       setStaffWriteAccess(p,true,select.value);
     });
   });
@@ -6413,17 +6424,22 @@ function loadStaffWriteAccess(){
   var panel=document.getElementById('staff-write-access-panel');
   if(!panel)return Promise.resolve(null);
   if(!canManageStaffWriteAccess()){renderStaffWriteAccess();return Promise.resolve(null);}
+  if(CURRENT_USER&&pendingEntryOwner===CURRENT_USER)return Promise.resolve(null);
   var status=document.getElementById('staff-write-access-status');
   if(status)status.textContent='Loading staff access…';
+  var version=++staffListVersion;
   return resultDataRequest('staff.write_access.read',{}).then(function(data){
+    if(version!==staffListVersion||!canManageStaffWriteAccess())return null;
     STAFF_WRITE_ACCESS=data||{};
     renderStaffWriteAccess();
     return data;
   }).catch(function(error){
+    if(version!==staffListVersion||!canManageStaffWriteAccess())return null;
     STAFF_WRITE_ACCESS=null;
+    renderStaffWriteAccess();
     if(status)status.textContent=staffWriteErrorMessage(error);
     var list=document.getElementById('staff-write-access-list');
-    if(list)list.innerHTML='<div style="font-size:.78rem;color:#991b1b">'+escapeHtml(staffWriteErrorMessage(error))+'</div>';
+    if(list)list.innerHTML='<button type="button" class="btn btn-outline btn-sm" onclick="loadStaffWriteAccess()">Retry staff list</button>';
     return null;
   });
 }
@@ -6558,39 +6574,41 @@ function revokeAgentKey(id,label){
     .then(function(){showToast('Agent key cancelled.');return loadAgentKeys();})
     .catch(function(error){showToast(agentKeyError(error),'error');});
 }
+function setSchoolEntry(enabled){
+  if(!canManageStaffWriteAccess())return;
+  var message=enabled?'Open school-wide entry for assigned subjects? Class closures and published locks still apply.':'Close school-wide entry? Individual grants remain active on assigned, unpublished subjects.';
+  if(!window.confirm(message))return;
+  submitEntryDecision('settings.override.set',{scope_type:'school',scope_key:null,setting_key:'write.entry_enabled',setting_value:enabled,
+    reason:enabled?'School entry opened by management':'School entry closed by management'},enabled?'School entry opened.':'School entry closed. Individual grants still apply.');
+}
 function setStaffWriteAccess(personId,enabled,scope){
   if(!canManageStaffWriteAccess()||!personId)return;
-  var status=document.getElementById('staff-write-access-status');
-  if(status)status.textContent=(enabled?'Enabling':'Disabling')+' score entry…';
-  resultDataRequest('staff.write_access.update',{
+  submitEntryDecision('staff.write_access.update',{
     person_id:personId,
     write_enabled:enabled===true, write_scope:enabled===true&&scope==='override'?'override':'default',
     reason:enabled?'Enabled from Result Portal staff access controls.':'Disabled from Result Portal staff access controls.'
-  }).then(function(){
-    showToast(enabled?'Score entry enabled for this staff member.':'Score entry disabled for this staff member.');
-    return loadStaffWriteAccess();
-  }).catch(function(error){
-    showToast(staffWriteErrorMessage(error),'error');
-    return loadStaffWriteAccess();
-  });
+  },enabled?'Individual grant enabled. Check open sheets.':'Individual grant removed. Scope openings still apply.');
 }
-function setAllStaffWriteAccess(enabled){
-  if(!canManageStaffWriteAccess())return;
-  var action=enabled?'turn on':'turn off';
-  if(!window.confirm('Are you sure you want to '+action+' score entry for all active Results staff?'))return;
+var pendingEntryOwner=null;
+function submitEntryDecision(action,payload,message){
+  var owner=CURRENT_USER;
+  if(!owner||pendingEntryOwner===owner)return;
+  pendingEntryOwner=owner;
+  ++staffListVersion;
+  document.querySelectorAll('#staff-write-access-panel input,#staff-write-access-panel select,#staff-write-access-panel button').forEach(function(el){el.disabled=true;});
   var status=document.getElementById('staff-write-access-status');
-  if(status)status.textContent=(enabled?'Turning on':'Turning off')+' score entry for all staff…';
-  resultDataRequest('staff.write_access.bulk',{
-    write_enabled:enabled===true, write_scope:'default',
-    reason:enabled?'Enabled for all active Results staff.':'Disabled for all active Results staff.'
-  }).then(function(){
-    showToast(enabled?'Score entry turned on for all active Results staff.':'Score entry turned off for all active Results staff.');
-    return loadStaffWriteAccess();
+  if(status)status.textContent='Updating score entry…';
+  return resultDataRequest(action,payload).then(function(data){
+    if(!data||data.ok!==true)throw data;
+    if(owner===CURRENT_USER)showToast(message);
   }).catch(function(error){
-    showToast(staffWriteErrorMessage(error),'error');
-    return loadStaffWriteAccess();
+    if(owner===CURRENT_USER)showToast(staffWriteErrorMessage(error),'error');
+  }).then(function(){
+    if(pendingEntryOwner===owner)pendingEntryOwner=null;
+    if(owner===CURRENT_USER)return loadStaffWriteAccess();
   });
 }
+
 function presentationClassOptions(selected){
   return PRESENTATION_CLASSES.map(function(key){
     return '<option value="'+escapeHtml(key)+'" '+(key===selected?'selected':'')+'>'+escapeHtml(DEPTS[key].label)+'</option>';
