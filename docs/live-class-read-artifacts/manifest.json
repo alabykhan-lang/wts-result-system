@@ -1,0 +1,18 @@
+[
+  {
+    "name": "school_result_authorize",
+    "identity": "school_result_authorize(uuid,text,text,text,integer,text,text)",
+    "owner": "postgres",
+    "acl": "{postgres=X/postgres,service_role=X/postgres,anon=X/postgres,authenticated=X/postgres}",
+    "definition_md5": "c80d56fe720e93d9a058b3735f1744e1",
+    "replacement_md5": "5b9e5cecb22d663abfa9243c2c398413"
+  },
+  {
+    "name": "school_result_history_read",
+    "identity": "school_result_history_read(uuid,text,text,jsonb)",
+    "owner": "postgres",
+    "acl": "{postgres=X/postgres,anon=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "definition_md5": "c84d690f13a25cd21682c391aa1d8c81",
+    "replacement_md5": "8cd1763e5ce72d392a0646b460dc554e"
+  }
+]

@@ -35,7 +35,9 @@ module.exports = async function resultData(req, res) {
 
   const action = body.action.trim().toLowerCase();
   const outputAction = action.replace(/^history\./, '').replace(/^read\./, '');
-  if (['report_cards.generate', 'report_card', 'report_cards', 'results.export'].includes(outputAction) || /^report_cards?\./.test(outputAction)) {
+  const reportCardAction = ['report_cards.generate', 'report_card', 'report_cards'].includes(outputAction) || /^report_cards?\./.test(outputAction);
+  const exportAction = outputAction === 'results.export';
+  if (reportCardAction || exportAction) {
     const identity = await supabaseRpc('school_result_api', {
       p_session_id: session.sessionId,
       p_session_secret: session.sessionSecret,
@@ -46,13 +48,14 @@ module.exports = async function resultData(req, res) {
       sendJson(res, authStatus(identity?.code), identity || { ok: false, code: 'RESULT_SESSION_REQUIRED' });
       return;
     }
-    if (identity.teacher_restricted === true || (identity.teacher_restricted === undefined && ['teacher', 'results_teacher'].includes(identity.access_role))) {
+    if (reportCardAction && (identity.teacher_restricted === true || (identity.teacher_restricted === undefined && ['teacher', 'results_teacher'].includes(identity.access_role)))) {
       sendJson(res, 403, { ok: false, code: 'RESULT_TEACHER_REPORT_OUTPUT_DENIED' });
       return;
     }
     const permissions = Array.isArray(identity.permissions) ? identity.permissions : [];
-    const requiredPermission = outputAction === 'results.export' ? 'results.export' : 'report_cards.generate';
-    if (!permissions.includes(requiredPermission) && !permissions.includes('results.manage')) {
+    const requiredPermission = exportAction ? 'results.export' : 'report_cards.generate';
+    const teacherReadExport = exportAction && identity.teacher_read_export === true;
+    if (!permissions.includes(requiredPermission) && !permissions.includes('results.manage') && !teacherReadExport) {
       sendJson(res, 403, { ok: false, code: 'RESULT_REPORT_OUTPUT_PERMISSION_REQUIRED' });
       return;
     }

@@ -1851,6 +1851,7 @@ function centralUserFromPayload(payload){
     _permissions:permissions,
     _access_role:payload&&payload.access_role,
     _teacher_restricted:payload&&payload.teacher_restricted,
+    _teacher_read_export:!!payload&&payload.teacher_read_export===true,
     _display_role:payload&&payload.display_role,
     _person:payload&&payload.person,
     _expires_at:payload&&payload.expires_at,
@@ -1868,9 +1869,7 @@ function canOutputReportCards(){
 
 function canExportResults(){
   return isCentralAuth()&&!!CURRENT_USER
-    &&CURRENT_USER._teacher_restricted!==true
-    &&(CURRENT_USER._teacher_restricted!==undefined||['teacher','results_teacher'].indexOf(CURRENT_USER._access_role)===-1)
-    &&hasResultPermission('results.export');
+    &&(hasResultPermission('results.export')||CURRENT_USER._teacher_read_export===true);
 }
 function hasResultPermission(permission){
   if(!isCentralAuth())return false;
@@ -2404,6 +2403,9 @@ var DEFAULT_TERM='1st Term';
 
 function getActiveSession(){
   if(CONTEXT_EXPLICIT&&SELECTED_SESSION)return SELECTED_SESSION;
+  var ctx=window._academicContext||{};
+  var authoritative=ctx.academic_session||ctx.session||window._activeServerSession;
+  if(authoritative)return String(authoritative).trim();
   var cfg=getCfg();
   return cfg.session||DEFAULT_SESSION;
 }

@@ -26,7 +26,10 @@ class Item1ReleaseSourceContracts(unittest.TestCase):
             self.assertIn('RESULT_REPORT_OUTPUT_PERMISSION_REQUIRED', text)
         self.assertLess(pdf.index('RESULT_TEACHER_REPORT_OUTPUT_DENIED'), pdf.index('const query = req.query'))
         self.assertIn("action.replace(/^history\\./, '').replace(/^read\\./, '')", data)
-        self.assertIn("'report_cards.generate', 'report_card', 'report_cards', 'results.export'", data)
+        self.assertIn("['report_cards.generate', 'report_card', 'report_cards']", data)
+        self.assertIn('if (reportCardAction || exportAction)', data)
+        self.assertIn('if (reportCardAction && (identity.teacher_restricted === true', data)
+        self.assertIn("const requiredPermission = exportAction ? 'results.export' : 'report_cards.generate';", data)
 
     def test_ui_output_entrypoints_and_scope_controls(self):
         text = read('portal_core.html')
