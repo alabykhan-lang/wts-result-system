@@ -606,7 +606,8 @@ body.results-management-mode .results-management-only-bn{display:flex}
 body.result-context-read-only #sheet-rows .sc-inp{opacity:.62;background:#f3f4f6}
 body.result-context-read-only #save-draft-btn,body.result-context-read-only #publish-btn,body.result-context-read-only #scan-record-btn{opacity:.5;pointer-events:none}
 body.result-staff-write-disabled #sheet-rows .sc-inp{opacity:.62;background:#f3f4f6}
-body.result-staff-write-disabled #save-draft-btn,body.result-staff-write-disabled #scan-record-btn{opacity:.5;pointer-events:none}
+body.result-staff-write-disabled #save-draft-btn,body.result-staff-write-disabled #scan-record-btn{display:none!important}
+#save-draft-btn[hidden],#scan-record-btn[hidden]{display:none!important}
 .result-read-only-note{display:none;margin:0 0 13px;padding:10px 12px;border-left:3px solid var(--gold);border-radius:8px;background:#fff8e9;color:#725d37;font-size:.75rem;line-height:1.45}
 body.result-context-read-only .result-read-only-note{display:block}
 .result-staff-write-note{display:none;margin:0 0 13px;padding:10px 12px;border-left:3px solid var(--g3);border-radius:8px;background:#eefbf5;color:#145c46;font-size:.75rem;line-height:1.45}
@@ -947,7 +948,7 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
     </div>
     <div class="tbl-wrap">
       <div class="tbl-head">
-        <h3 id="d-tbl-title">Students</h3>
+        <div><h3 id="d-tbl-title">Students</h3><small id="d-gender"></small></div>
         <button class="btn btn-primary btn-sm" onclick="navTo('students',document.getElementById('ni-students'))">View All</button>
       </div>
       <table class="data-table">
@@ -985,7 +986,7 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
     <div id="scores-sheet-view" style="display:none">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap">
         <button class="btn btn-outline btn-sm" onclick="return closeSheet()">&#8592; Back</button>
-        <button class="btn btn-gold btn-sm" id="scan-record-btn" onclick="openOCRScanner()">&#128247; Scan Record Book</button>
+        <button class="btn btn-gold btn-sm" id="scan-record-btn" onclick="openOCRScanner()" disabled hidden>&#128247; Scan Record Book</button>
         <h3 id="sheet-title" style="font-family:'Playfair Display',serif;color:var(--g1);font-size:1.1rem;flex:1;margin:0"></h3>
         <span id="sheet-pub-badge" style="display:none;background:#10b981;color:#fff;font-size:.72rem;font-weight:700;padding:3px 10px;border-radius:20px">Published</span>
       </div>
@@ -1005,7 +1006,7 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
       </div>
       <p class="result-read-only-note">This is a previous or closed academic context. You can view it, but edits and publication are disabled.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn btn-outline" id="save-draft-btn" onclick="saveDraft()">Save Draft</button>
+        <button class="btn btn-outline" id="save-draft-btn" onclick="saveDraft()" disabled hidden>Save Draft</button>
         <button class="btn btn-primary" id="publish-btn" onclick="togglePublish()">Publish Subject</button>
       </div>
     </div>
@@ -1725,6 +1726,13 @@ var RESULT_ENTRY_CAPABILITY_KEY='';
 function resultEntryCapabilityKey(subjectIndex){
   return [CLS,getActiveSession(),TERM,subjectIndex].join('|');
 }
+function syncScoreEntryControls(){
+  var allowed=canWriteResults();
+  ['save-draft-btn','scan-record-btn'].forEach(function(id){
+    var button=document.getElementById(id);
+    if(button){button.disabled=!allowed;button.hidden=!allowed;}
+  });
+}
 function invalidateResultEntryCapability(navigation){
   RESULT_CAPABILITY_EPOCH++;
   // Denial revokes authority, not the current request error/loader owner.
@@ -1733,6 +1741,7 @@ function invalidateResultEntryCapability(navigation){
   RESULT_ENTRY_CAPABILITY_KEY='';
   RESULT_WRITE_ENABLED=false;
   document.body.classList.add('result-staff-write-disabled');
+  syncScoreEntryControls();
 }
 function refreshResultEntryCapability(subjectIndex){
   invalidateResultEntryCapability();
@@ -1746,6 +1755,7 @@ function refreshResultEntryCapability(subjectIndex){
     RESULT_WRITE_ENABLED=capability.ok===true&&capability.result_write_enabled===true;
     RESULT_ENTRY_CAPABILITY_KEY=RESULT_WRITE_ENABLED?key:'';
     document.body.classList.toggle('result-staff-write-disabled',!RESULT_WRITE_ENABLED);
+    syncScoreEntryControls();
     return RESULT_WRITE_ENABLED;
   }).catch(function(){return false;});
 }
@@ -4001,8 +4011,17 @@ function renderHistoryStudents(rows,session,classKey,graduates){
 // ============================================================
 // DASHBOARD
 // ============================================================
+function dashboardGender(value){
+  var label=String(value||'').trim().toLowerCase();
+  if(label==='female')return 'Female';
+  if(label==='male')return 'Male';
+  return 'Unknown';
+}
 function renderDash(){
   var students=rosterOf(CLS);
+  var counts={Female:0,Male:0,Unknown:0};
+  students.forEach(function(s){counts[dashboardGender(s.gender)]++;});
+  document.getElementById('d-gender').textContent='Female: '+counts.Female+' · Male: '+counts.Male+' · Unknown: '+counts.Unknown;
   var word=personWord(CLS,true);
   document.getElementById('d-stu').textContent=students.length;
   document.getElementById('d-stu-label').textContent=word;
@@ -4028,10 +4047,11 @@ function renderDash(){
     var feesBadge=fees.total?(bal<=0?'<span class="badge badge-green">Cleared</span>':'<span class="badge badge-red">N'+bal.toLocaleString()+'</span>'):'<span style="color:#ccc">--</span>';
     var rk=ranks[s.id];
     var rkEl=rk?'<span class="rk '+(rk<=3?'rk'+rk:'rkn')+'">'+rk+'</span>':'--';
+    var genderLabel=dashboardGender(s.gender);
     return'<tr data-clickable data-sid="'+s.id+'">'
       +'<td>'+(i+1)+'</td>'
       +'<td><strong style="color:var(--g1)">'+s.name+'</strong> <small style="color:var(--g3);font-size:.68rem">view</small></td>'
-      +'<td><span class="badge '+(s.gender==='Male'?'badge-blue':'badge-gold')+'">'+s.gender+'</span></td>'
+      +'<td><span class="badge '+(genderLabel==='Male'?'badge-blue':'badge-gold')+'">'+escapeHtml(genderLabel)+'</span></td>'
       +'<td><span class="badge '+deptKey+'">'+deptPart+'</span></td>'
       +'<td style="font-weight:700;color:'+(avg!==''?gc(avg):'#aaa')+'">'+(avg!==''?avg:'--')+'</td>'
       +'<td>'+rkEl+'</td><td>'+feesBadge+'</td></tr>';
@@ -4223,7 +4243,7 @@ function renderScoreGrid(){
     }).length;
     html+='<div class="subj-card'+(isPub?' published':'')+'" id="scard-'+sIdx+'">'
       +'<span class="subj-badge '+(isPub?'pub':'draft')+'">'+(isPub?'Published':'Draft')+'</span>'
-      +'<div class="subj-name">'+(sIdx+1)+'. '+escapeHtml(sName)+'</div>'
+      + '<div class="subj-name">'+(cardPos+1)+'. '+escapeHtml(sName)+'</div>'
       +'<div class="subj-count">'+filled+'/'+students.length+' scored</div>'
       +'</div>';
   });
@@ -6109,10 +6129,40 @@ function loadAllClassAnalytics(){
   ALL_CLASS_ANALYTICS_PROMISES[key]=loadPromise;
 }
 
+function renderSubjectChampions(students,subjs){
+  // Subject Champions
+  var champTbody=document.getElementById('champions-tbody');
+  if(champTbody){
+    if(!students.length||!subjs.length){
+      champTbody.innerHTML='<tr><td colspan="4">'+(!students.length?'No roster loaded for this class':'No subjects loaded for this class')+'</td></tr>';
+      return;
+    }
+    champTbody.innerHTML=subjs.map(function(subj,i){
+      var sIdx=Number(subj.index!==undefined?subj.index:i);
+      var sName=subj.name||String(subj);
+      var top=-1;var winners=[];
+      students.forEach(function(s){
+        var sc=DB_SCORES[s.id]||{};
+        var t=computeTotal(sc[sIdx]);
+        if(t==='')return;
+        if(t>top){top=t;winners=[s.name];}
+        else if(t===top){winners.push(s.name);}
+      });
+      if(top<0)return '<tr><td style="padding:8px 14px;color:#aaa">'+(i+1)+'</td><td style="padding:8px 14px">'+escapeHtml(sName)+'</td><td colspan="2" style="padding:8px 14px;color:#aaa">No marks loaded for this subject this term</td></tr>';
+      return '<tr style="background:'+(i%2===0?'#fff':'#f8fffe')+'">'
+        +'<td style="padding:8px 14px;color:var(--gray)">'+(i+1)+'</td>'
+        +'<td style="padding:8px 14px;font-weight:600;color:var(--g1)">'+escapeHtml(sName)+'</td>'
+        +'<td style="padding:8px 14px">'+winners.map(function(n){return'<span style="background:#edf8f4;color:var(--g1);padding:2px 8px;border-radius:10px;font-size:.78rem;margin-right:4px">&#127942; '+escapeHtml(n)+'</span>';}).join('')+'</td>'
+        +'<td style="padding:8px 14px;text-align:center;font-weight:700;color:var(--g1)">'+top+'</td>'
+        +'</tr>';
+    }).join('');
+  }
+}
 function renderAnalytics(){
   loadAllClassAnalytics();
   var students=rosterOf(CLS);
   var subjs=subjects();
+  renderSubjectChampions(students,subjs);
   var perfWord=personWord(CLS,false);
   var perfTitle=document.getElementById('an-perf-title');
   if(perfTitle)perfTitle.textContent=perfWord+' Performance Overview';
@@ -6229,30 +6279,6 @@ function renderAnalytics(){
   var ranked=withData.slice().sort(function(a,b){return b.grand-a.grand;});
   destroyChart('rank');
   CHARTS.rank=new Chart(document.getElementById('ch-rank'),{type:'bar',data:{labels:ranked.map(function(s){return s.name.split(' ')[0];}),datasets:[{label:'Total marks',data:ranked.map(function(s){return s.grand;}),backgroundColor:ranked.map(function(s){return s.avg>=70?'#10b981':s.avg>=50?'#f59e0b':'#ef4444';}),borderRadius:4}]},options:{responsive:true,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{beginAtZero:true}}}});
-  // Subject Champions
-  var champTbody=document.getElementById('champions-tbody');
-  if(champTbody){
-    champTbody.innerHTML=subjs.map(function(subj,i){
-      var sIdx=Number(subj.index!==undefined?subj.index:i);
-      var sName=subj.name||String(subj);
-      var top=-1;var winners=[];
-      students.forEach(function(s){
-        var sc=DB_SCORES[s.id]||{};
-        var t=computeTotal(sc[sIdx]);
-        if(t==='')return;
-        if(t>top){top=t;winners=[s.name];}
-        else if(t===top){winners.push(s.name);}
-      });
-      if(top<0)return '<tr><td style="padding:8px 14px;color:#aaa">'+(sIdx+1)+'</td><td style="padding:8px 14px">'+escapeHtml(sName)+'</td><td colspan="2" style="padding:8px 14px;color:#aaa">No scores yet</td></tr>';
-      return '<tr style="background:'+(i%2===0?'#fff':'#f8fffe')+'">'
-        +'<td style="padding:8px 14px;color:var(--gray)">'+(sIdx+1)+'</td>'
-        +'<td style="padding:8px 14px;font-weight:600;color:var(--g1)">'+escapeHtml(sName)+'</td>'
-        +'<td style="padding:8px 14px">'+winners.map(function(n){return'<span style="background:#edf8f4;color:var(--g1);padding:2px 8px;border-radius:10px;font-size:.78rem;margin-right:4px">&#127942; '+escapeHtml(n)+'</span>';}).join('')+'</td>'
-        +'<td style="padding:8px 14px;text-align:center;font-weight:700;color:var(--g1)">'+top+'</td>'
-        +'</tr>';
-    }).join('');
-  }
-
   document.getElementById('perf-tbody').innerHTML=subjs.map(function(subj,i){
     var sIdx=Number(subj.index!==undefined?subj.index:i);
     var sName=subj.name||String(subj);
@@ -7041,6 +7067,7 @@ function getGeminiKey(){
 }
 
 function openOCRScanner(){
+  if(!canWriteResults())return;
   OCR_IDX=currentSheetIdx;
   var el=document.getElementById('ocr-subject-name');
   if(el)el.textContent=subjectNameByIndex(CLS,OCR_IDX)||'this subject';
