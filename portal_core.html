@@ -2151,6 +2151,7 @@ function resultSsoFailureMessage(code){
     SSO_CODE_EXPIRED:'The secure sign-in response expired. Return to the School Portal and open Results again.',
     SSO_PKCE_INVALID:'The secure sign-in response could not be verified. Return to the School Portal and open Results again.',
     SSO_STATE_OR_NONCE_INVALID:'The secure sign-in response could not be verified. Return to the School Portal and open Results again.',
+    STAFF_SUSPENDED:'This account is suspended. Please contact school management.',
     RESULT_ACCESS_NOT_GRANTED:'This account does not have an active Results grant.',
     RESULT_IDENTITY_NOT_RESOLVED:'This staff identity is not linked to a Results account. Please contact school management.',
     IDENTITY_SERVICE_UNAVAILABLE:'The identity service is temporarily unavailable. Please try again later.',
@@ -2174,7 +2175,8 @@ function completeResultSso(){
   var error=params.get('error')||'';
   if(error){
     ssoClearTransientState();
-    ssoStatus('Central WTS sign-in was not completed. Please try again.');
+    if(error==='STAFF_SUSPENDED')ssoStatus(resultSsoFailureMessage(error),true);
+    else ssoStatus('Central WTS sign-in was not completed. Please try again.');
     return;
   }
   var code=params.get('code')||'';
@@ -2203,7 +2205,10 @@ function completeResultSso(){
     ssoStorageRemove('wts_pkce_recovery_attempt');
     // Refresh the post-handoff identity context so the browser receives the
     // current staff write policy. The SSO exchange itself remains unchanged.
-    resultAuthRequest('GET').catch(function(){return payload;}).then(function(context){
+    return resultAuthRequest('GET').catch(function(error){
+      if(error&&error.code==='STAFF_SUSPENDED')throw error;
+      return payload;
+    }).then(function(context){
       loginSuccess(centralUserFromPayload(context),'central');
     });
   }).catch(function(payload){
@@ -2261,10 +2266,12 @@ function checkSession(){
   resultAuthRequest('GET').then(function(payload){
     if(!payload||!payload.result_user)throw {code:'RESULT_SESSION_NOT_ACTIVE'};
     loginSuccess(centralUserFromPayload(payload),'central');
-  }).catch(function(){
+  }).catch(function(error){
     var callbackParams=new URLSearchParams(window.location.search);
     if(callbackParams.get('code')||callbackParams.get('error')){
       completeResultSso();
+    }else if(error&&error.code==='STAFF_SUSPENDED'){
+      ssoStatus(resultSsoFailureMessage(error.code),true);
     }else{
       startResultSso();
     }
