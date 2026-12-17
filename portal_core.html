@@ -696,10 +696,19 @@ body.result-context-read-only .results-history-readable{display:flex}
 <link rel="stylesheet" href="styles.css?v=20261207-branded-loading"></head>
 <body>
 <div class="wts-status-strip" aria-hidden="true"></div>
-<nav class="wts-global-portal-nav" aria-label="School systems">
-  <a id="wts-school-dashboard" href="https://wts-school-platform.vercel.app/portal">Dashboard</a>
-  <a href="https://wts-central-registry.vercel.app/?sso=1&amp;handoff=20261020a">Registry</a>
-  <a href="/portal_core.html" aria-current="page">Results</a>
+<nav class="wts-global-portal-nav" aria-label="School modules">
+  <a id="wts-school-dashboard" href="https://wts-school-platform.vercel.app/workspace">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="7" x="3" y="16" rx="1"/></svg>
+    <span>Dashboard</span>
+  </a>
+  <a href="https://wts-central-registry.vercel.app/?sso=1&amp;handoff=20261020a">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/></svg>
+    <span>Registry</span>
+  </a>
+  <a href="/portal_core.html" aria-current="page">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    <span>Results</span>
+  </a>
 </nav>
 <script>
 document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.portalOrigin+'/portal';
@@ -953,7 +962,7 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
       </div>
       <div class="tbl-wrap">
         <div class="tbl-head"><h3 id="history-student-title">Archive records</h3><span style="font-size:.72rem;color:var(--gray)" id="history-student-meta">Read-only</span></div>
-        <div id="history-students" style="overflow-x:auto"><div class="empty" style="padding:25px">Choose a section or graduating students to view the preserved roster.</div></div>
+        <div id="history-students" style="overflow-x:auto"><div class="empty" style="padding:25px">Choose a section or graduating class to view the preserved roster.</div></div>
       </div>
     </div>
   </div>
@@ -961,14 +970,14 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
   <!-- DASHBOARD -->
   <div class="page" id="page-dashboard">
     <div class="stats-row">
-      <div class="stat-card"><span class="stat-icon">&#127891;</span><h3 id="d-stu">0</h3><p id="d-stu-label">Students</p></div>
+      <div class="stat-card"><span class="stat-icon">&#127891;</span><h3 id="d-stu">0</h3><p id="d-stu-label">Pupils &amp; Students</p></div>
       <div class="stat-card gold"><span class="stat-icon">&#128221;</span><h3 id="d-ent">0</h3><p>Scores Entered</p></div>
       <div class="stat-card blue"><span class="stat-icon">&#128202;</span><h3 id="d-avg">--</h3><p>Class Average</p></div>
       <div class="stat-card red"><span class="stat-icon">&#10003;</span><h3 id="d-pass">--</h3><p>Pass Rate</p></div>
     </div>
     <div class="tbl-wrap">
       <div class="tbl-head">
-        <div><h3 id="d-tbl-title">Students</h3><small id="d-gender"></small></div>
+        <div><h3 id="d-tbl-title">Pupils &amp; Students</h3><small id="d-gender"></small></div>
         <button class="btn btn-primary btn-sm" onclick="navTo('students',document.getElementById('ni-students'))">View All</button>
       </div>
       <table class="data-table">
@@ -982,7 +991,7 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
   <div class="page" id="page-students">
     <div class="tbl-wrap">
       <div class="tbl-head">
-        <div><h3 id="stu-title">Student Roster</h3><small style="color:var(--gray)" id="stu-note">Student records are managed only in Central Registry.</small></div>
+        <div><h3 id="stu-title">Pupils &amp; Students Roster</h3><small style="color:var(--gray)" id="stu-note">Pupil and student records are managed only in Central Registry.</small></div>
       </div>
       <table class="data-table">
         <thead><tr><th>#</th><th id="stu-name-head">Full Name</th><th>Gender</th><th>Reg. No.</th><th>House</th><th>Photo</th></tr></thead>
@@ -1013,7 +1022,7 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
       <p class="result-staff-write-note" id="entry-reason">This sheet is read-only.</p>
       <div class="tbl-wrap score-sheet-table" style="margin-bottom:14px">
         <div class="sheet-header">
-          <span>#</span><span id="sheet-name-head">Student</span>
+          <span>#</span><span id="sheet-name-head">Pupil / Student</span>
           <span style="text-align:center">CA1<br><small style="opacity:.7;font-weight:400">max10</small></span>
           <span style="text-align:center">CA2<br><small style="opacity:.7;font-weight:400">max10</small></span>
           <span style="text-align:center">CA3<br><small style="opacity:.7;font-weight:400">max10</small></span>
@@ -1090,8 +1099,8 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
   <div class="page print-active" id="page-card">
     <div class="card-sel-bar no-print">
       <div class="form-grp">
-        <label>Student</label>
-        <select class="sel" id="rc-stu" onchange="renderCard()" style="min-width:200px"><option value="">-- Select Student --</option></select>
+        <label>Pupil / Student</label>
+        <select class="sel" id="rc-stu" onchange="renderCard()" style="min-width:200px"><option value="">-- Select Pupil / Student --</option></select>
       </div>
       <div class="form-grp">
         <label>Term</label>
@@ -1139,7 +1148,7 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
     <!-- Student performance ranking -->
     <div class="tbl-wrap" style="margin-bottom:20px">
       <div class="tbl-head">
-        <h3 id="an-perf-title">Student Performance Overview</h3>
+        <h3 id="an-perf-title">Pupil / Student Performance Overview</h3>
         <div style="font-size:.75rem;color:var(--gray)" id="an-class-term"></div>
       </div>
       <div class="analytics-table-scroll">
@@ -1147,7 +1156,7 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
           <thead>
             <tr>
               <th style="width:40px">Rank</th>
-              <th id="an-perf-head">Student</th>
+              <th id="an-perf-head">Pupil / Student</th>
               <th>Total Score</th>
               <th>Average</th>
               <th>Percentage</th>
@@ -1554,7 +1563,7 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
           <button class="btn btn-primary" onclick="applyOCRScores()">&#10003; Apply Scores</button>
           <button class="btn btn-outline" onclick="closeModal('modal-ocr')">Cancel</button>
         </div>
-        <div style="font-size:.72rem;color:var(--gray);margin-top:8px">Only green and yellow matched students will receive scores.</div>
+        <div style="font-size:.72rem;color:var(--gray);margin-top:8px">Only green and yellow matched pupils or students will receive scores.</div>
       </div>
     </div>
   </div>
@@ -1563,7 +1572,7 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
 <!-- STUDENT MODAL -->
 <div class="overlay" id="modal-stu">
   <div class="modal">
-    <div class="modal-hdr"><h3 id="modal-title">Add Student</h3><button class="modal-x" onclick="closeModal('modal-stu')">&#215;</button></div>
+    <div class="modal-hdr"><h3 id="modal-title">Add Pupil / Student</h3><button class="modal-x" onclick="closeModal('modal-stu')">&#215;</button></div>
     <div class="modal-body">
       <input type="hidden" id="edit-id"/>
       <div class="fg-row">
@@ -1578,7 +1587,7 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
       </div>
       <div class="fg-row">
         <div class="fg"><label>Age</label><input class="inp" id="in-age" type="number" placeholder="e.g. 17"/></div>
-        <div class="fg"><label id="stu-photo-label">Student Photo</label>
+        <div class="fg"><label id="stu-photo-label">Pupil / Student Photo</label>
           <div style="display:flex;align-items:center;gap:12px">
             <div class="photo-upload" id="photo-preview">
               <span style="font-size:1.5rem">&#128247;</span>
@@ -1597,7 +1606,7 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
     </div>
     <div class="modal-foot">
       <button class="btn btn-outline" onclick="closeModal('modal-stu')">Cancel</button>
-      <button class="btn btn-primary" onclick="saveStu()" id="stu-save-btn">Save Student</button>
+      <button class="btn btn-primary" onclick="saveStu()" id="stu-save-btn">Save Pupil / Student</button>
     </div>
   </div>
 </div>
@@ -1605,7 +1614,7 @@ document.getElementById('wts-school-dashboard').href=window.WTS_RESULT_CONFIG.po
 <!-- STUDENT PROFILE MODAL -->
 <div class="overlay" id="modal-profile">
   <div class="modal" style="max-width:600px">
-    <div class="modal-hdr"><h3 id="pf-name">Student Profile</h3><button class="modal-x" onclick="closeModal('modal-profile')">&#215;</button></div>
+    <div class="modal-hdr"><h3 id="pf-name">Pupil / Student Profile</h3><button class="modal-x" onclick="closeModal('modal-profile')">&#215;</button></div>
     <div class="modal-body">
       <div style="display:flex;gap:14px;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--border)">
         <div id="pf-photo" style="width:68px;height:80px;border-radius:8px;background:#f3f4f6;border:2px solid var(--g3);display:flex;align-items:center;justify-content:center;font-size:2rem;overflow:hidden;flex-shrink:0"></div>
@@ -2315,7 +2324,7 @@ function filterCardByClass(key){
   if(!canOutputReportCards())return Promise.reject({code:'RESULT_REPORT_OUTPUT_PERMISSION_REQUIRED'});
   var sel=document.getElementById('rc-stu');
   var wrap=document.getElementById('rc-wrap');
-  sel.innerHTML='<option value="">-- Select Student --</option>';
+  sel.innerHTML='<option value="">-- Select Pupil / Student --</option>';
   if(wrap)wrap.innerHTML='';
   if(!key)return;
   var selectedSession=getActiveSession();
@@ -3288,7 +3297,7 @@ function previewCarryForward(){
   showToast('Promotion is previewed and applied from Central Registry. Results remains read-only for carry forward.','error');
 }
 function applyCarryForward(skipConfirm){
-  showToast('Only Central Registry can carry students into a new session.','error');
+  showToast('Only Central Registry can carry '+personWord(CLS,true).toLowerCase()+' into a new session.','error');
 }
 var AFF6=['Punctuality','Respect','Attentiveness','Reliability','Neatness','Spirit of Teamwork'];
 var PSY6=['Handwriting','Reading','Verbal Fluency/Diction','Musical Skills','Creative Arts','Physical Education'];
@@ -3313,7 +3322,7 @@ var CARD_THEMES=[
 ];
 var CARD_SECTIONS=[
   {key:'showHeader',   label:'School Header & Logo'},
-  {key:'showPhoto',    label:'Student Photo'},
+  {key:'showPhoto',    label:'Pupil / Student Photo'},
   {key:'showBio',      label:'Bio Section'},
   {key:'showSummary',  label:'Summary Block'},
   {key:'showSubjects', label:'Subject Scores Table'},
@@ -3647,7 +3656,7 @@ function navTo(id,el){
       loadClass(CLS).then(function(){
         hideLoad();
         if(!DB_STUDENTS[CLS]||!DB_STUDENTS[CLS].length){
-          showToast('No students found for this class.','error');
+          showToast('No '+personWord(CLS,true).toLowerCase()+' found for this class.','error');
           return;
         }
         renderAnalytics();
@@ -3678,7 +3687,7 @@ function goHome(){
   updateContextLock();
   // Reset card selector completely when going home
   var rcStu=document.getElementById('rc-stu');
-  if(rcStu)rcStu.innerHTML='<option value="">Select student</option>';
+  if(rcStu)rcStu.innerHTML='<option value="">Select pupil / student</option>';
   var rcWrap=document.getElementById('rc-wrap');
   if(rcWrap)rcWrap.innerHTML='';
   navTo('home',document.getElementById('ni-home'));
@@ -3770,7 +3779,7 @@ function applyClassContext(key,selectedSession,selectedTerm,readOnly){
     clearScoreDrafts();
     Object.keys(PUB_CACHE).forEach(function(k){delete PUB_CACHE[k];});
     var rcStu=document.getElementById('rc-stu');
-    if(rcStu)rcStu.innerHTML='<option value="">-- Select Student --</option>';
+    if(rcStu)rcStu.innerHTML='<option value="">-- Select Pupil / Student --</option>';
     var rcWrap=document.getElementById('rc-wrap');
     if(rcWrap)rcWrap.innerHTML='';
     setMode(true);
@@ -3845,7 +3854,7 @@ function renderHome(){
       var count=(DB_STUDENTS[key]||[]).length;
       html+='<div class="class-card" id="cc-'+key+'">'
         +'<div class="cc-name">'+d.label+'</div>'
-        +'<div class="cc-count">'+(count?count+' student'+(count===1?'':'s'):'Tap to open')+'</div>'
+        +'<div class="cc-count">'+(count?count+' '+personWord(key,count!==1).toLowerCase():'Tap to open')+'</div>'
         +'</div>';
     });
     el.innerHTML=html;
@@ -3887,7 +3896,7 @@ function loadHistoryDashboard(){
     var section=document.getElementById('history-sections');
     var students=document.getElementById('history-students');
     if(section)section.innerHTML='<div class="empty">Choose a past session above to view its sections.</div>';
-    if(students)students.innerHTML='<div class="empty" style="padding:25px">Choose a section or graduating students to view the preserved roster.</div>';
+    if(students)students.innerHTML='<div class="empty" style="padding:25px">Choose a section or graduating class to view the preserved roster.</div>';
   }).catch(function(error){
     if(contextEl)contextEl.innerHTML='<div class="empty"><h3>Archive unavailable</h3><p>'+escapeHtml(resultContextMessage(error))+'</p></div>';
     showToast('The read-only archive could not be loaded.','error');
@@ -3926,7 +3935,7 @@ function renderHistoryContexts(){
     var terms=group.terms.map(function(entry){
       var item=entry.item;
       var term=String(item.term||'');
-      var countText=Number(item.enrolled_students||0)+' preserved student'+(Number(item.enrolled_students||0)===1?'':'s');
+      var countText=Number(item.enrolled_students||0)+' preserved learner'+(Number(item.enrolled_students||0)===1?'':'s');
       if(Number(item.graduating_students||0))countText+=' · '+Number(item.graduating_students||0)+' graduating';
       return '<button type="button" class="archive-term-button" data-history-term-index="'+entry.index+'">'
         +'<span><strong>'+escapeHtml(term)+'</strong><small>'+escapeHtml(countText)+' · Read only</small></span>'
@@ -4016,7 +4025,7 @@ function loadHistoryStudents(session,classKey,graduates){
   var el=document.getElementById('history-students');
   if(title)title.textContent=graduates?'Past graduating students':(DEPTS[classKey]?DEPTS[classKey].label:'Archived section')+' roster';
   if(meta)meta.textContent='Loading · '+session+' · Read-only';
-  if(el)el.innerHTML='<div class="empty" style="padding:25px"><h3>Loading records</h3><p>Reading preserved student data…</p></div>';
+  if(el)el.innerHTML='<div class="empty" style="padding:25px"><h3>Loading records</h3><p>Reading preserved pupil and student records…</p></div>';
   return historyRowsForContext(session,classKey,graduates).then(function(payload){
     renderHistoryStudents(payload&&payload.rows||[],session,classKey,graduates);
   }).catch(function(error){
@@ -4029,12 +4038,12 @@ function renderHistoryStudents(rows,session,classKey,graduates){
   var meta=document.getElementById('history-student-meta');
   if(meta)meta.textContent=rows.length+' preserved record'+(rows.length===1?'':'s')+' · '+session+' · Read-only';
   if(!el)return;
-  if(!rows.length){el.innerHTML='<div class="empty" style="padding:25px"><h3>No records in this section</h3><p>The archive contains no students for the selected filter.</p></div>';return;}
-  el.innerHTML='<table class="data-table"><thead><tr><th>#</th><th>Student</th><th>Admission no.</th><th>Historical section</th><th>Record status</th></tr></thead><tbody>'
+  if(!rows.length){el.innerHTML='<div class="empty" style="padding:25px"><h3>No records in this section</h3><p>The archive contains no pupils or students for the selected filter.</p></div>';return;}
+  el.innerHTML='<table class="data-table"><thead><tr><th>#</th><th>Pupil / Student</th><th>Admission no.</th><th>Historical section</th><th>Record status</th></tr></thead><tbody>'
     +rows.map(function(row,index){
       var status=row.enrollment_status||row.lifecycle_status||'Archived';
       var badge=status==='graduated'?'badge-gold':status==='retained'?'badge-red':'badge-blue';
-      return '<tr><td>'+String(index+1)+'</td><td><strong>'+escapeHtml(row.name||'Unnamed student')+'</strong><div style="font-size:.68rem;color:var(--gray)">'+escapeHtml(row.gender||'')+'</div></td>'
+      return '<tr><td>'+String(index+1)+'</td><td><strong>'+escapeHtml(row.name||'Unnamed pupil / student')+'</strong><div style="font-size:.68rem;color:var(--gray)">'+escapeHtml(row.gender||'')+'</div></td>'
         +'<td>'+escapeHtml(row.admno||'--')+'</td><td>'+escapeHtml(DEPTS[row.historical_class_key]?DEPTS[row.historical_class_key].label:row.historical_class_key||classKey||'--')+'</td>'
         +'<td><span class="badge '+badge+'">'+escapeHtml(status)+'</span></td></tr>';
     }).join('')+'</tbody></table>';
@@ -4215,11 +4224,11 @@ function saveStu(){
     return;
   }
   hideLoad();
-  showToast('Use WTS Staff Login for protected student administration.','error');
+  showToast('Use WTS Staff Login for protected '+personWord(CLS,false).toLowerCase()+' administration.','error');
 }
 function deleteStu(id){
   if(CONTEXT_READ_ONLY){showToast('Historical records are read-only.','error');return;}
-  if(!confirm('Delete this student and all their records?'))return;
+  if(!confirm('Delete this '+personWord(CLS,false).toLowerCase()+' and all their records?'))return;
   showLoad('Deleting...');
   if(isCentralAuth()){
     resultDataRequest('students.archive',{student_id:id,reason:'Archived through Result Portal'})
@@ -4232,7 +4241,7 @@ function deleteStu(id){
     return;
   }
   hideLoad();
-  showToast('Use WTS Staff Login for protected student administration.','error');
+  showToast('Use WTS Staff Login for protected '+personWord(CLS,false).toLowerCase()+' administration.','error');
 }
 function closeModal(id){
   if(id==='modal-profile'){
@@ -5262,7 +5271,7 @@ function printBroadsheet(){
 function printCard(){
   if(!canOutputReportCards())return;
   var sid=document.getElementById('rc-stu').value;
-  if(!sid){showToast('Select a student first','error');return;}
+  if(!sid){showToast('Select a '+personWord(CLS,false).toLowerCase()+' first','error');return;}
   var title=reportCardDocumentTitle();
   var win=openPortalPrintWindow(title);
   if(!win)return;
@@ -5295,7 +5304,7 @@ function startReportCardDownload(studentId){
 function downloadCardPdf(){
   if(!canOutputReportCards())return;
   var sid=document.getElementById('rc-stu').value;
-  if(!sid){showToast('Select a student first','error');return;}
+  if(!sid){showToast('Select a '+personWord(CLS,false).toLowerCase()+' first','error');return;}
   startReportCardDownload(sid);
 }
 function downloadAllCardPdfs(){
@@ -5409,7 +5418,7 @@ function exportBroadsheet(){
 function exportBroadsheetNow(){
   if(!canExportResults())return;
   if(BROADSHEET_DATA&&BROADSHEET_DATA.rows){
-    var data=BROADSHEET_DATA;var rows=[['#','Student','Department','CA1','CA2','CA3','Exam','Total']];data.rows.forEach(function(item,index){var score=item.score||{};rows.push([index+1,item.student.name,item.classLabel,score.ca1||'',score.ca2||'',score.ca3||'',score.exam||'',computeTotal(score)]);});var csv=rows.map(function(row){return row.map(function(value){return'"'+String(value).replace(/"/g,'""')+'"';}).join(',');}).join('\n');var blob=new Blob([csv],{type:'text/csv'});downloadBlobFile(blob,'Broadsheet_'+data.subjectName.replace(/[^a-z0-9]+/gi,'_')+'_'+TERM.replace(/\s+/g,'_')+'.csv');return;
+    var data=BROADSHEET_DATA;var rows=[['#',personWord(CLS,false),'Department','CA1','CA2','CA3','Exam','Total']];data.rows.forEach(function(item,index){var score=item.score||{};rows.push([index+1,item.student.name,item.classLabel,score.ca1||'',score.ca2||'',score.ca3||'',score.exam||'',computeTotal(score)]);});var csv=rows.map(function(row){return row.map(function(value){return'"'+String(value).replace(/"/g,'""')+'"';}).join(',');}).join('\n');var blob=new Blob([csv],{type:'text/csv'});downloadBlobFile(blob,'Broadsheet_'+data.subjectName.replace(/[^a-z0-9]+/gi,'_')+'_'+TERM.replace(/\s+/g,'_')+'.csv');return;
   }
   var students=DB_STUDENTS[CLS]||[];
   var subjs=subjects();
@@ -5530,7 +5539,7 @@ function renderProgress(){
     var chunk=subjs.slice(start,start+chunkSize);
     var first=start+1,last=start+chunk.length;
     var isLastChunk=last>=subjs.length;
-    var head1='<tr><th rowspan="2">#</th><th rowspan="2">Student</th>';
+    var head1='<tr><th rowspan="2">#</th><th rowspan="2">'+personWord(CLS,false)+'</th>';
     chunk.forEach(function(subj){
       var sName=subj.name||String(subj);
       head1+='<th class="progress-subject" colspan="'+stages.length+'">'+escapeHtml(sName)+'</th>';
@@ -5682,7 +5691,7 @@ function renderCardHome(){
   // Load students for all classes that have data in DB
   var loadedAny=Object.keys(DB_STUDENTS).some(function(k){return DB_STUDENTS[k].length>0;});
   if(!loadedAny){
-    showLoad('Loading students...');
+    showLoad('Loading pupils & students...');
     var keys=Object.keys(DEPTS);
     var loaded=0;
     keys.forEach(function(key){
@@ -5880,7 +5889,7 @@ function buildCard(sid,term,session,scoreMap,traitMap,feeData,remData,snapshot){
   if(sec.showSummary){
     h+='<table style="width:100%;border-collapse:collapse;border-bottom:1px solid '+BORDER+';font-size:8pt">'
       +'<tr>'
-      +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">No. of students: <strong>'+n+'</strong></td>'
+      +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">No. of '+personWord(CLS,true).toLowerCase()+': <strong>'+n+'</strong></td>'
       +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">'+personWord(CLS,false)+' percentage: <strong>'+(avg!==''?avg.toFixed(1)+'%':'--')+'</strong></td>'
       +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">Class average: <strong>'+(classAvg==='--'?'--':classAvg.toFixed(1)+'%')+'</strong></td>'
       +'<td style="padding:4px 8px;border:1px solid '+BORDER+'">Overall total: <strong>'+(grand!==''?grand:'--')+'</strong></td>'
@@ -7314,7 +7323,7 @@ function applyOCRScores(){
     hideLoad();closeModal('modal-ocr');
     return openSheet(idx).then(function(opened){
       if(!opened)return false;
-      showToast(ids.length+' students scored via OCR scan');
+      showToast(ids.length+' '+personWord(CLS,true).toLowerCase()+' scored via OCR scan');
       return true;
     });
   }).catch(function(error){

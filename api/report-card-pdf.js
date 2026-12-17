@@ -369,7 +369,7 @@ function drawReportCard(doc, data, images) {
     doc.font('Helvetica-Bold').fontSize(6).fillColor(DARK).text('SESSION:', margin + 7, y + 29);
     doc.font('Helvetica-Bold').fontSize(8).fillColor(NAVY).text(data.session, margin + 7, y + 37, { width: 74, lineBreak: false });
     doc.rect(margin + 88, y, width - 88, h).fillAndStroke(MINT, BORDER);
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(NAVY).text(`NAME OF STUDENT: ${asText(student.name, '--').toUpperCase()}`, margin + 98, y + 7, { width: width - 108, lineBreak: false });
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(NAVY).text(`NAME OF ${String(data.personWord || 'Pupil').toUpperCase()}: ${asText(student.name, '--').toUpperCase()}`, margin + 98, y + 7, { width: width - 108, lineBreak: false });
     doc.font('Helvetica').fontSize(7).fillColor(DARK).text(`GENDER: ${asText(student.gender, '--')}    CLASS: ${data.classLabel}    AGE: ${asText(student.age, '--')}`, margin + 98, y + 25, { width: width - 205, lineBreak: false });
     doc.font('Helvetica-Bold').fontSize(7).fillColor(NAVY).text(`TERM: ${data.term}`, margin + width - 100, y + 25, { width: 88, align: 'right', lineBreak: false });
     y += h;
@@ -378,7 +378,7 @@ function drawReportCard(doc, data, images) {
   if (sections.showSummary !== false) {
     const h = 42;
     const row1 = [
-      ['No. of students', data.classStudents.length],
+      ['No. of ' + (data.personWord === 'Student' ? 'students' : 'pupils'), data.classStudents.length],
       [`${data.personWord} percentage`, hasValue(summary.avg) ? `${summary.avg.toFixed(1)}%` : '--'],
       ['Class average', data.summaries.average === '--' ? '--' : `${Number(data.summaries.average).toFixed(1)}%`],
       ['Overall total', hasValue(summary.grand) ? summary.grand : '--'],
