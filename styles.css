@@ -65,7 +65,15 @@ html.wts-android-webview {
 }
 #toast { bottom: calc(var(--wts-results-bar-h) + var(--wts-portal-bar-h) + var(--wts-safe-bottom) + 12px); }
 #sidebar { padding-top: var(--wts-safe-top); }
-#sidebar { padding-bottom: calc(var(--wts-results-bar-h) + var(--wts-portal-bar-h) + var(--wts-safe-bottom) + 40px); }
+/* The account panel (Refresh Portal / Sign Out) is pinned to the sidebar bottom, so it
+   must sit above the fixed module dock on every screen size. */
+#sidebar {
+  height: 100vh;
+  height: 100dvh;
+  padding-bottom: calc(var(--wts-results-bar-h) + var(--wts-portal-bar-h) + var(--wts-safe-bottom) + 150px);
+}
+#sb-user-panel { bottom: calc(var(--wts-results-bar-h) + var(--wts-portal-bar-h) + var(--wts-safe-bottom)) !important; }
+html { scroll-padding-bottom: calc(var(--wts-portal-bar-h) + var(--wts-safe-bottom) + 24px); }
 
 @media(max-width:600px) {
   :root { --wts-results-bar-h: 0px; }
