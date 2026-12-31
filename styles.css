@@ -74,7 +74,7 @@ html.wts-android-webview {
   padding-bottom: calc(var(--wts-results-bar-h) + var(--wts-portal-bar-h) + var(--wts-safe-bottom) + 150px);
 }
 #sb-user-panel { bottom: calc(var(--wts-results-bar-h) + var(--wts-portal-bar-h) + var(--wts-safe-bottom)) !important; }
-html { scroll-padding-bottom: calc(var(--wts-portal-bar-h) + var(--wts-safe-bottom) + 24px); }
+html { scroll-padding-bottom: calc(var(--wts-results-bar-h) + var(--wts-portal-bar-h) + var(--wts-safe-bottom) + 24px); }
 
 @media(max-width:600px) {
   :root { --wts-results-bar-h: 56px; }
@@ -138,3 +138,7 @@ html { scroll-padding-bottom: calc(var(--wts-portal-bar-h) + var(--wts-safe-bott
 
 .wts-global-portal-nav{display:none !important}
 @media(min-width:601px){:root{--wts-results-bar-h:0px}}
+/* Staff Dashboard header route: compact, never crowds identity on phones. */
+#wts-back-staff{flex:none;margin-bottom:6px}
+@media(max-width:600px){#wts-back-staff{font-size:.72rem !important;padding:6px 10px !important}}
+@media print{#wts-back-staff{display:none !important}}

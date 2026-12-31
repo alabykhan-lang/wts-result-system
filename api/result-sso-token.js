@@ -94,7 +94,7 @@ module.exports = async function resultSsoToken(req, res) {
     const nonce = base64Url(crypto.randomBytes(24));
     const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
     const transaction = base64Url(JSON.stringify({ verifier, state, nonce, expires_at: Date.now() + (TRANSACTION_MAX_AGE * 1000) }));
-    const portalOrigin = typeof body.portal_origin === 'string' && /^https:\/\/(?:portal\.waytosuccessschools\.com|wts-school-platform(?:-[a-z0-9-]+)?\.vercel\.app)$/.test(body.portal_origin)
+    const portalOrigin = typeof body.portal_origin === 'string' && /^https:\/\/(?:portal\.waytosuccessschools\.com|waytosuccessschools\.vercel\.app|wts-school-platform(?:-[a-z0-9-]+)?\.vercel\.app)$/.test(body.portal_origin)
       ? body.portal_origin
       : 'https://wts-school-platform.vercel.app';
     const authorize = new URL('/api/sso/authorize', portalOrigin);

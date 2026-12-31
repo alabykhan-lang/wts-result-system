@@ -24,6 +24,7 @@ window.WTS_RESULT_CONFIG=Object.freeze((function(){
       var host=parsed.hostname.toLowerCase();
       var approved=parsed.protocol==='https:'
         && (host==='portal.waytosuccessschools.com'
+          || host==='waytosuccessschools.vercel.app'
           || host==='wts-school-platform.vercel.app'
           || /^wts-school-platform-[a-z0-9-]+\.vercel\.app$/.test(host));
       return approved?parsed.origin:defaultPortalOrigin;
@@ -693,7 +694,7 @@ body.result-context-read-only .results-history-readable{display:flex}
 @media(max-width:600px){.score-publish-all{width:100%}.score-publish-all .btn{flex:1}}
 
 </style>
-<link rel="stylesheet" href="styles.css?v=20261217-dock-clearance"></head>
+<link rel="stylesheet" href="styles.css?v=20261231-navfix"></head>
 <body>
 <div class="wts-status-strip" aria-hidden="true"></div>
 
@@ -856,7 +857,7 @@ body.result-context-read-only .results-history-readable{display:flex}
 <!-- MAIN -->
 <div id="main">
   <header class="topbar no-print">
-      <a id="wts-back-staff" href="https://wts-school-platform.vercel.app/portal" style="display:inline-flex;align-items:center;gap:6px;background:#edf8f4;color:#1a2a4a;font-weight:700;font-size:.78rem;padding:8px 12px;border-radius:999px;text-decoration:none;white-space:nowrap">&#8592; Staff Dashboard</a>
+      <a id="wts-back-staff" href="https://waytosuccessschools.vercel.app/workspace" style="display:inline-flex;align-items:center;gap:6px;background:#edf8f4;color:#1a2a4a;font-weight:700;font-size:.78rem;padding:8px 12px;border-radius:999px;text-decoration:none;white-space:nowrap">&#8592; Staff Dashboard</a>
     <div class="tb-identity">
       <div class="tb-brand">
         <button id="hamburger" aria-label="Open menu" onclick="toggleSidebar()">
