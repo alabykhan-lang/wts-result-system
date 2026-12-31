@@ -61,3 +61,7 @@ console.log("Score clear contract passed");
 assert.match(source, /var flaggedClear=SCORE_CLEARS\[key\]&&Object\.keys\(SCORE_CLEARS\[key\]\)\.length>0;/);
 assert.match(source, /if\(!entered&&!flaggedClear\)return;/);
 console.log("Score clear flush contract passed");
+
+// 7. Pre-warning only for entered score in that cell (0 counts), dash = no warning.
+assert.match(source, /if\(scoreCellValue\(persisted\[field\]\)===''\)return true;/);
+console.log("Score pre-warning contract passed");

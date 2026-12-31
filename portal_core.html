@@ -4345,8 +4345,12 @@ function scoreHasSavedValues(score){
 function scoreEditKey(studentId,subjectIdx){return scoreDraftKey(studentId,subjectIdx);}
 function confirmSavedScoreEdit(studentId,subjectIdx,input){
   var persisted=scorePersisted(studentId,subjectIdx);
-  if(!scoreHasSavedValues(persisted))return true;
-  var key=scoreEditKey(studentId,subjectIdx);
+  var field=input?input.getAttribute('data-field'):null;
+  // Pre-warning only when this score has been entered (0 counts); dash/null = no warning.
+  if(field){
+    if(scoreCellValue(persisted[field])==='')return true;
+  }else if(!scoreHasSavedValues(persisted))return true;
+  var key=scoreEditKey(studentId,subjectIdx)+(field?':'+field:'');
   if(SCORE_EDIT_UNLOCKS[key])return true;
   var accepted=window.confirm('This score is already saved. Do you want to edit it?');
   if(accepted){
